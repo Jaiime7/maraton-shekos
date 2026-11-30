@@ -16,12 +16,12 @@
 ## Dev A — Anthony (`src/features/map/`, `src/features/staff/`)
 
 ### Semana 1 — Mapa del Corazón y Simulador GPS
-- [ ] Configurar Google Maps (`@vis.gl/react-google-maps`) con estilo claro minimalista
-- [ ] Cargar y renderizar la ruta única del corazón (6 km, `RouteGeometry`): tramo pendiente en gris discontinuo y completado en rojo/rosa
-- [ ] Implementar cálculo de distancia con Haversine y geofencing (radio 25–35 m)
-- [ ] Implementar hook de GPS (`watchPosition`) activo solo para el rol `guide`, con reconexión en `visibilitychange`
-- [ ] Construir **Simulador GPS** activable con `NEXT_PUBLIC_DEV_MODE=true` (clic en mapa + slider de progreso)
-- [ ] Mostrar pin en vivo de la bola de nieve y marcador parpadeante del siguiente checkpoint
+- [x] Configurar Google Maps (`@vis.gl/react-google-maps`) con estilo claro minimalista
+- [x] Cargar y renderizar la ruta única del corazón (6 km, `RouteGeometry`): tramo pendiente en gris discontinuo y completado en rojo/rosa
+- [x] Implementar cálculo de distancia con Haversine y geofencing (radio 25–35 m)
+- [x] Implementar hook de GPS (`watchPosition`) activo solo para el rol `guide`, con reconexión en `visibilitychange`
+- [x] Construir **Simulador GPS** activable con `NEXT_PUBLIC_DEV_MODE=true` (clic en mapa + slider de progreso)
+- [x] Mostrar pin en vivo de la bola de nieve y marcador parpadeante del siguiente checkpoint
 
 ### Semana 2 — Panel de Staff y Cierre del Corazón
 - [ ] Construir pantalla `/staff` con radar en vivo de la bola de nieve y distancia al siguiente checkpoint
