@@ -13,6 +13,7 @@ interface FallbackHeartMapProps {
   completedCheckpointIds: string[];
   nextCheckpointId: string | null;
   currentLocation: Coordinates | null;
+  isFinished?: boolean;
   simulatorClickEnabled: boolean;
   onMapClick?: (coords: Coordinates) => void;
 }
@@ -33,6 +34,7 @@ export function FallbackHeartMap({
   completedCheckpointIds,
   nextCheckpointId,
   currentLocation,
+  isFinished = false,
   simulatorClickEnabled,
   onMapClick,
 }: FallbackHeartMapProps) {
@@ -80,9 +82,9 @@ export function FallbackHeartMap({
         onClick={handleSvgClick}
         role="img"
         aria-label="Mapa de ruta en forma de corazón (vista previa)"
-        className={`h-full w-full max-h-full select-none ${
-          simulatorClickEnabled ? "cursor-crosshair" : "cursor-default"
-        }`}
+        className={`h-full w-full max-h-full select-none transition-transform duration-700 ${
+          isFinished ? "scale-90" : "scale-100"
+        } ${simulatorClickEnabled ? "cursor-crosshair" : "cursor-default"}`}
       >
         <defs>
           <pattern

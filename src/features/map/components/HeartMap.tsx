@@ -242,6 +242,12 @@ export function HeartMap({
             Sig. CP: {formatDistanceMeters(distanceToNextMeters)}
           </div>
         )}
+
+        {raceState.status === "finished" && (
+          <div className="animate-bounce rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-lg ring-2 ring-white">
+            ❤️ ¡Corazón de 6 km completado!
+          </div>
+        )}
       </div>
 
       {/* GPS error banner (guide only, non-blocking) */}
@@ -301,6 +307,7 @@ export function HeartMap({
           completedCheckpointIds={raceState.progress.completedCheckpointIds}
           nextCheckpointId={nextCheckpoint?.id ?? null}
           currentLocation={activeLocation}
+          isFinished={raceState.status === "finished"}
           simulatorClickEnabled={simulatorClickEnabled}
           onMapClick={handleSimulatorMapClick}
         />

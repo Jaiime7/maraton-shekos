@@ -65,14 +65,33 @@ export function HeartRouteOverlay({
     hasFittedInitialRef.current = true;
   }, [map, routePath]);
 
-  // 2. Auto zoom-out on Km 6 finish to showcase the complete 6 km heart
+  // 2. Auto zoom-out & glowing heartbeat animation on Km 6 finish
   useEffect(() => {
     if (!map || raceStatus !== "finished" || routePath.length === 0) return;
     const bounds = new google.maps.LatLngBounds();
     for (const pt of routePath) {
       bounds.extend(pt);
     }
-    map.fitBounds(bounds, { top: 56, right: 40, bottom: 56, left: 40 });
+    map.fitBounds(bounds, { top: 64, right: 44, bottom: 64, left: 44 });
+
+    let frame = 0;
+    const glowTimer = setInterval(() => {
+      if (!completedGlowRef.current) return;
+      frame = (frame + 1) % 24;
+      const wave = Math.sin((frame / 24) * Math.PI);
+      completedGlowRef.current.setOptions({
+        strokeWeight: 12 + wave * 10,
+        strokeOpacity: 0.35 + wave * 0.45,
+      });
+    }, 85);
+
+    return () => {
+      clearInterval(glowTimer);
+      completedGlowRef.current?.setOptions({
+        strokeWeight: 12,
+        strokeOpacity: 0.45,
+      });
+    };
   }, [map, raceStatus, routePath]);
 
   // 3. Explicit recenter trigger from UI button

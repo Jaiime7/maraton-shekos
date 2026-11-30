@@ -24,9 +24,9 @@
 - [x] Mostrar pin en vivo de la bola de nieve y marcador parpadeante del siguiente checkpoint
 
 ### Semana 2 — Panel de Staff y Cierre del Corazón
-- [ ] Construir pantalla `/staff` con radar en vivo de la bola de nieve y distancia al siguiente checkpoint
-- [ ] Conectar Control Maestro: iniciar/pausar/reanudar carrera y forzar desbloqueo de checkpoint
-- [ ] Implementar animación de *zoom out* en Km 6 mostrando el corazón completo de 6 km iluminado
+- [x] Construir pantalla `/staff` con radar en vivo de la bola de nieve y distancia al siguiente checkpoint
+- [x] Conectar Control Maestro: iniciar/pausar/reanudar carrera y forzar desbloqueo de checkpoint
+- [x] Implementar animación de *zoom out* en Km 6 mostrando el corazón completo de 6 km iluminado
 
 ---
 
