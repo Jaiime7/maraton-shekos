@@ -54,10 +54,18 @@ export interface RacePanelProps {
 
 ---
 
-## 4. Esquema de Supabase (Pendiente — Dev B)
-- *Por documentar cuando se cree el proyecto en Supabase (tablas, columnas y canal Realtime).*
+## 4. Esquema de Supabase y Endpoint de Staff (Dev B)
+- **Script SQL:** `supabase/schema.sql` (ejecutar una vez en Supabase SQL Editor).
+  - Tabla `public.race_state` (fila única `id = 'main'`, publicada en `supabase_realtime`): `status`, `current_kilometer`, `completed_checkpoint_ids`, `current_lat`, `current_lng`, `distance_to_next_meters`, `started_at`, `finished_at`, `forced_checkpoint_id`, `forced_checkpoint_triggered_at`, `updated_at`.
+  - Tabla `public.checkpoints` (opcional para guardar los datos reales sin spoilers en Git).
+- **Hook cliente:** `useRaceState({ role, checkpoints, onForcedCheckpoint })` en `src/features/player/` (usa Supabase Realtime automáticamente cuando `.env.local` tiene `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`, o degrada a modo mock local sin romper).
+- **Regla de escritura GPS:** `publishGuideLocation()` y `publishRaceState()` bloquean cualquier escritura si `role !== 'guide'`.
+- **Control Maestro server-side (`/api/staff/action`):**
+  - `POST /api/staff/action` con `{ pin, action, checkpointId? }` (`action`: `'verify_pin' | 'start' | 'pause' | 'resume' | 'reset' | 'force_checkpoint'`).
+  - Valida `STAFF_PIN` en servidor con `timingSafeEqual` y persiste en Supabase usando `SUPABASE_SERVICE_ROLE_KEY`.
 
 ---
 
 ## 5. Avisos y Notas de Cruce
 - **Día 1 (Jaime):** Cambiamos la dinámica a **ruta única de 6 km en corazón** (todos juntos, 7 amigos en bola de nieve, Guía Km 0 emitiendo GPS y amigos en vivo en solo lectura). Contratos en `src/types/marathon.ts` actualizados y sincronizados en `main` y `dev`.
+- **Semana 2 (Jaime):** Listo `supabase/schema.sql`, cliente + suscripción Realtime en `src/lib/supabase/`, `useRaceState` en `src/features/player/` y `POST /api/staff/action` para persistir Control Maestro desde `/staff`. Cuando integres tus ramas (`feat/an-heart-map` y `feat/an-staff-panel`) en `dev`, ya podemos conectar `<HeartMap />` en `src/app/run/page.tsx` y enlazar `/staff` a `subscribeToRaceState` + `/api/staff/action`.

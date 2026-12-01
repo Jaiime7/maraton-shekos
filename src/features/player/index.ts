@@ -4,6 +4,10 @@ export { RacePanel, type RacePanelProps } from "./components/RacePanel";
 export { RoleSelector } from "./components/RoleSelector";
 export { RunDemoView } from "./components/RunDemoView";
 export { usePlayerSession } from "./hooks/usePlayerSession";
+export {
+  useRaceState,
+  type UseRaceStateOptions,
+} from "./hooks/useRaceState";
 export { useWakeLock } from "./hooks/useWakeLock";
 export {
   clearPlayerSession,

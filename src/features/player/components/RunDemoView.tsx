@@ -1,28 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { CheckpointModal, FinisherCard } from "@/features/checkpoints";
-import {
-  INITIAL_MOCK_RACE_STATE,
-  MOCK_CHECKPOINTS,
-} from "@/lib/supabase";
-import type { Checkpoint, RaceState } from "@/types/marathon";
+import { MOCK_CHECKPOINTS } from "@/lib/supabase";
+import type { Checkpoint } from "@/types/marathon";
 import { usePlayerSession } from "../hooks/usePlayerSession";
+import { useRaceState } from "../hooks/useRaceState";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { RacePanel } from "./RacePanel";
 
 /**
- * Temporary standalone view for /run while Dev A builds <HeartMap />.
- * Keeps src/app/run/page.tsx minimal so integrating HeartMap is conflict-free.
+ * Standalone /run view wired to Supabase Realtime (with automatic mock fallback).
+ * Keeps src/app/run/page.tsx minimal so integrating <HeartMap /> is conflict-free.
  */
 export function RunDemoView() {
   const { session } = usePlayerSession();
-  const [raceState, setRaceState] = useState<RaceState>(INITIAL_MOCK_RACE_STATE);
   const [activeCheckpoint, setActiveCheckpoint] = useState<Checkpoint | null>(
     null,
   );
   const [showFinisher, setShowFinisher] = useState(false);
+
+  const handleForcedCheckpoint = useCallback((checkpoint: Checkpoint) => {
+    if (checkpoint.type === "finish") {
+      setShowFinisher(true);
+    } else {
+      setActiveCheckpoint(checkpoint);
+    }
+  }, []);
+
+  const {
+    raceState,
+    isRealtimeConnected,
+    isMockMode,
+    canWrite,
+    startRace,
+    unlockCheckpoint,
+  } = useRaceState({
+    role: session?.role,
+    checkpoints: MOCK_CHECKPOINTS,
+    onForcedCheckpoint: handleForcedCheckpoint,
+  });
 
   const isGuide = session?.role === "guide";
   const { isActive: wakeLockActive } = useWakeLock(
@@ -34,56 +52,9 @@ export function RunDemoView() {
       (cp) => !raceState.progress.completedCheckpointIds.includes(cp.id),
     ) ?? null;
 
-  const handleStartDemoRace = () => {
-    const nowIso = new Date().toISOString();
-    setRaceState((prev) => ({
-      ...prev,
-      status: "running",
-      progress: {
-        ...prev.progress,
-        startedAt: prev.progress.startedAt ?? nowIso,
-        updatedAt: nowIso,
-      },
-    }));
-  };
-
   const handleManualUnlock = (checkpoint: Checkpoint) => {
-    const nowIso = new Date().toISOString();
-    setRaceState((prev) => {
-      if (prev.progress.completedCheckpointIds.includes(checkpoint.id)) {
-        return prev;
-      }
-
-      const completedCheckpointIds = [
-        ...prev.progress.completedCheckpointIds,
-        checkpoint.id,
-      ];
-      const upcoming =
-        MOCK_CHECKPOINTS.find(
-          (cp) => !completedCheckpointIds.includes(cp.id),
-        ) ?? null;
-      const isFinished = upcoming === null;
-
-      return {
-        ...prev,
-        status: isFinished ? "finished" : "running",
-        progress: {
-          ...prev.progress,
-          startedAt: prev.progress.startedAt ?? nowIso,
-          finishedAt: isFinished ? nowIso : prev.progress.finishedAt,
-          currentKilometer: checkpoint.kilometer,
-          completedCheckpointIds,
-          currentLocation: checkpoint.coordinates,
-          distanceToNextMeters: upcoming
-            ? Math.max(
-                50,
-                Math.round((upcoming.kilometer - checkpoint.kilometer) * 1000),
-              )
-            : 0,
-          updatedAt: nowIso,
-        },
-      };
-    });
+    if (!canWrite) return;
+    unlockCheckpoint(checkpoint);
 
     if (checkpoint.type === "finish") {
       setShowFinisher(true);
@@ -121,6 +92,22 @@ export function RunDemoView() {
           ← Inicio
         </Link>
 
+        <span
+          className={`absolute top-4 right-4 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
+            isRealtimeConnected
+              ? "bg-emerald-100 text-emerald-800"
+              : isMockMode
+                ? "bg-amber-100 text-amber-900"
+                : "bg-neutral-200 text-neutral-700"
+          }`}
+        >
+          {isRealtimeConnected
+            ? "En vivo · Supabase"
+            : isMockMode
+              ? "Modo mock local"
+              : "Conectando…"}
+        </span>
+
         <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-neutral-700 shadow-sm">
           Zona de Mapa (Dev A — &lt;HeartMap /&gt;)
         </span>
@@ -131,13 +118,13 @@ export function RunDemoView() {
           </strong>
         </p>
 
-        {raceState.status === "not_started" && (
+        {canWrite && raceState.status === "not_started" && (
           <button
             type="button"
-            onClick={handleStartDemoRace}
+            onClick={startRace}
             className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-rose-700"
           >
-            Iniciar carrera (Mock)
+            Iniciar carrera
           </button>
         )}
 
@@ -159,7 +146,7 @@ export function RunDemoView() {
           progress={raceState.progress}
           nextCheckpoint={nextCheckpoint}
           checkpoints={MOCK_CHECKPOINTS}
-          onManualUnlock={isGuide ? handleManualUnlock : undefined}
+          onManualUnlock={canWrite ? handleManualUnlock : undefined}
           wakeLockActive={wakeLockActive}
         />
       </div>

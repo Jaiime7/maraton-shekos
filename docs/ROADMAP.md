@@ -42,10 +42,10 @@
 - [x] Construir tarjeta/pantalla de Gran Final (Km 6 — *Finisher*)
 
 ### Semana 2 — Supabase, Realtime y Seguridad Staff
-- [ ] Diseñar y crear tablas en Supabase + habilitar Realtime (documentar esquema en `docs/SYNC.md`)
-- [ ] Implementar cliente y suscripciones Realtime en `src/lib/supabase/` reemplazando los mocks
-- [ ] Proteger acciones de `/staff` validando `STAFF_PIN` en servidor (Route Handler / Server Action)
-- [ ] Garantizar regla de escritura: solo `guide` emite ubicación GPS; `friend` es solo lectura
+- [x] Diseñar y crear tablas en Supabase + habilitar Realtime (documentar esquema en `docs/SYNC.md`)
+- [x] Implementar cliente y suscripciones Realtime en `src/lib/supabase/` reemplazando los mocks
+- [x] Proteger acciones de `/staff` validando `STAFF_PIN` en servidor (Route Handler / Server Action)
+- [x] Garantizar regla de escritura: solo `guide` emite ubicación GPS; `friend` es solo lectura
 
 ---
 

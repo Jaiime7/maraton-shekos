@@ -1,0 +1,166 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  applyCheckpointUnlock,
+  canEmitGuideUpdates,
+  fetchRaceState,
+  INITIAL_MOCK_RACE_STATE,
+  isSupabaseConfigured,
+  publishGuideLocation,
+  publishRaceState,
+  subscribeToRaceState,
+} from "@/lib/supabase";
+import type {
+  Checkpoint,
+  Coordinates,
+  RaceState,
+  UserRole,
+} from "@/types/marathon";
+
+export interface UseRaceStateOptions {
+  role: UserRole | null | undefined;
+  checkpoints: Checkpoint[];
+  onForcedCheckpoint?: (checkpoint: Checkpoint) => void;
+}
+
+export function useRaceState({
+  role,
+  checkpoints,
+  onForcedCheckpoint,
+}: UseRaceStateOptions) {
+  const [raceState, setRaceState] = useState<RaceState>(INITIAL_MOCK_RACE_STATE);
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+  const lastForcedTriggerRef = useRef<string | null>(null);
+  const onForcedRef = useRef(onForcedCheckpoint);
+
+  useEffect(() => {
+    onForcedRef.current = onForcedCheckpoint;
+  }, [onForcedCheckpoint]);
+
+  const isMockMode = !isSupabaseConfigured();
+  const canWrite = canEmitGuideUpdates(role);
+
+  const handleIncomingState = useCallback(
+    (incoming: RaceState) => {
+      setRaceState(incoming);
+
+      const forced = incoming.forcedCheckpointEvent;
+      if (forced && forced.triggeredAt !== lastForcedTriggerRef.current) {
+        lastForcedTriggerRef.current = forced.triggeredAt;
+        const matched = checkpoints.find((cp) => cp.id === forced.checkpointId);
+        if (matched) {
+          onForcedRef.current?.(matched);
+        }
+      }
+    },
+    [checkpoints],
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    void fetchRaceState().then(({ state, source }) => {
+      if (!active || source !== "supabase") return;
+      lastForcedTriggerRef.current =
+        state.forcedCheckpointEvent?.triggeredAt ?? null;
+      setRaceState(state);
+    });
+
+    const unsubscribe = subscribeToRaceState({
+      onStateChange: (next) => {
+        if (active) {
+          handleIncomingState(next);
+        }
+      },
+      onStatusChange: (connected) => {
+        if (active) {
+          setIsRealtimeConnected(connected);
+        }
+      },
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [handleIncomingState]);
+
+  const startRace = useCallback(() => {
+    if (!canWrite) return;
+
+    const nowIso = new Date().toISOString();
+    setRaceState((prev) => {
+      const next: RaceState = {
+        ...prev,
+        status: "running",
+        progress: {
+          ...prev.progress,
+          startedAt: prev.progress.startedAt ?? nowIso,
+          updatedAt: nowIso,
+        },
+      };
+      void publishRaceState(role, next);
+      return next;
+    });
+  }, [canWrite, role]);
+
+  const unlockCheckpoint = useCallback(
+    (checkpoint: Checkpoint) => {
+      if (!canWrite) return;
+
+      const nowIso = new Date().toISOString();
+      setRaceState((prev) => {
+        const next = applyCheckpointUnlock(prev, checkpoint, checkpoints, nowIso);
+        if (next !== prev) {
+          void publishRaceState(role, next);
+        }
+        return next;
+      });
+    },
+    [canWrite, checkpoints, role],
+  );
+
+  const emitLocation = useCallback(
+    (
+      coords: Coordinates,
+      distanceToNextMeters: number | null,
+      currentKilometer?: number,
+    ) => {
+      if (!canWrite) return;
+
+      const nowIso = new Date().toISOString();
+      setRaceState((prev) => ({
+        ...prev,
+        progress: {
+          ...prev.progress,
+          currentLocation: coords,
+          distanceToNextMeters,
+          currentKilometer:
+            typeof currentKilometer === "number"
+              ? currentKilometer
+              : prev.progress.currentKilometer,
+          updatedAt: nowIso,
+        },
+      }));
+
+      void publishGuideLocation(
+        role,
+        coords,
+        distanceToNextMeters,
+        currentKilometer,
+      );
+    },
+    [canWrite, role],
+  );
+
+  return {
+    raceState,
+    isRealtimeConnected,
+    isMockMode,
+    canWrite,
+    startRace,
+    unlockCheckpoint,
+    emitLocation,
+  };
+}

@@ -1,0 +1,269 @@
+import type {
+  Checkpoint,
+  Coordinates,
+  RaceState,
+  RaceStatus,
+  UserRole,
+} from "@/types/marathon";
+import { getSupabaseBrowserClient } from "./client";
+import { INITIAL_MOCK_RACE_STATE } from "./mocks";
+
+export const RACE_STATE_ROW_ID = "main";
+
+export interface RaceStateRow {
+  id: string;
+  status: RaceStatus;
+  current_kilometer: number;
+  completed_checkpoint_ids: string[] | null;
+  current_lat: number | null;
+  current_lng: number | null;
+  distance_to_next_meters: number | null;
+  started_at: string | null;
+  finished_at: string | null;
+  forced_checkpoint_id: string | null;
+  forced_checkpoint_triggered_at: string | null;
+  updated_at: string;
+}
+
+export function mapRowToRaceState(row: RaceStateRow): RaceState {
+  const hasLocation =
+    typeof row.current_lat === "number" && typeof row.current_lng === "number";
+
+  return {
+    status: row.status,
+    progress: {
+      currentKilometer: row.current_kilometer ?? 0,
+      completedCheckpointIds: row.completed_checkpoint_ids ?? [],
+      currentLocation: hasLocation
+        ? { lat: row.current_lat as number, lng: row.current_lng as number }
+        : null,
+      distanceToNextMeters: row.distance_to_next_meters ?? null,
+      startedAt: row.started_at ?? null,
+      finishedAt: row.finished_at ?? null,
+      updatedAt: row.updated_at,
+    },
+    forcedCheckpointEvent:
+      row.forced_checkpoint_id && row.forced_checkpoint_triggered_at
+        ? {
+            checkpointId: row.forced_checkpoint_id,
+            triggeredAt: row.forced_checkpoint_triggered_at,
+          }
+        : null,
+  };
+}
+
+export function mapRaceStateToRowPatch(
+  state: RaceState,
+): Omit<RaceStateRow, "id"> {
+  return {
+    status: state.status,
+    current_kilometer: state.progress.currentKilometer,
+    completed_checkpoint_ids: state.progress.completedCheckpointIds,
+    current_lat: state.progress.currentLocation?.lat ?? null,
+    current_lng: state.progress.currentLocation?.lng ?? null,
+    distance_to_next_meters: state.progress.distanceToNextMeters,
+    started_at: state.progress.startedAt,
+    finished_at: state.progress.finishedAt,
+    forced_checkpoint_id: state.forcedCheckpointEvent?.checkpointId ?? null,
+    forced_checkpoint_triggered_at:
+      state.forcedCheckpointEvent?.triggeredAt ?? null,
+    updated_at: state.progress.updatedAt,
+  };
+}
+
+/**
+ * GPS & race progress write rule: ONLY the Km 0 Guide may emit live updates
+ * from the browser. Friends are strictly read-only spectators.
+ */
+export function canEmitGuideUpdates(role: UserRole | null | undefined): boolean {
+  return role === "guide";
+}
+
+/**
+ * Pure state transition helper used by both mock mode and Supabase writes.
+ */
+export function applyCheckpointUnlock(
+  prev: RaceState,
+  checkpoint: Checkpoint,
+  allCheckpoints: Checkpoint[],
+  nowIso: string = new Date().toISOString(),
+): RaceState {
+  if (prev.progress.completedCheckpointIds.includes(checkpoint.id)) {
+    return prev;
+  }
+
+  const completedCheckpointIds = [
+    ...prev.progress.completedCheckpointIds,
+    checkpoint.id,
+  ];
+  const upcoming =
+    allCheckpoints.find((cp) => !completedCheckpointIds.includes(cp.id)) ?? null;
+  const isFinished = upcoming === null || checkpoint.type === "finish";
+
+  return {
+    ...prev,
+    status: isFinished ? "finished" : "running",
+    progress: {
+      ...prev.progress,
+      startedAt: prev.progress.startedAt ?? nowIso,
+      finishedAt: isFinished ? nowIso : prev.progress.finishedAt,
+      currentKilometer: Math.max(
+        prev.progress.currentKilometer,
+        checkpoint.kilometer,
+      ),
+      completedCheckpointIds,
+      currentLocation: checkpoint.coordinates,
+      distanceToNextMeters: upcoming
+        ? Math.max(
+            50,
+            Math.round((upcoming.kilometer - checkpoint.kilometer) * 1000),
+          )
+        : 0,
+      updatedAt: nowIso,
+    },
+  };
+}
+
+export async function fetchRaceState(): Promise<{
+  state: RaceState;
+  source: "supabase" | "mock";
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    return { state: INITIAL_MOCK_RACE_STATE, source: "mock" };
+  }
+
+  const { data, error } = await client
+    .from("race_state")
+    .select("*")
+    .eq("id", RACE_STATE_ROW_ID)
+    .maybeSingle<RaceStateRow>();
+
+  if (error || !data) {
+    return { state: INITIAL_MOCK_RACE_STATE, source: "mock" };
+  }
+
+  return { state: mapRowToRaceState(data), source: "supabase" };
+}
+
+export interface RaceSubscriptionHandlers {
+  onStateChange: (state: RaceState) => void;
+  onStatusChange?: (connected: boolean) => void;
+}
+
+/**
+ * Subscribes to live race_state updates over Supabase Realtime and re-fetches
+ * automatically when the tab returns to foreground (visibilitychange).
+ */
+export function subscribeToRaceState({
+  onStateChange,
+  onStatusChange,
+}: RaceSubscriptionHandlers): () => void {
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    onStatusChange?.(false);
+    return () => {};
+  }
+
+  const channel = client
+    .channel("marathon-race-state")
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "race_state",
+        filter: `id=eq.${RACE_STATE_ROW_ID}`,
+      },
+      (payload) => {
+        const row = payload.new as RaceStateRow | undefined;
+        if (row) {
+          onStateChange(mapRowToRaceState(row));
+        }
+      },
+    )
+    .subscribe((status) => {
+      onStatusChange?.(status === "SUBSCRIBED");
+    });
+
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === "visible") {
+      void fetchRaceState().then(({ state, source }) => {
+        if (source === "supabase") {
+          onStateChange(state);
+        }
+      });
+    }
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  }
+
+  return () => {
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }
+    void client.removeChannel(channel);
+  };
+}
+
+export interface WriteResult {
+  ok: boolean;
+  reason?: "forbidden_role" | "mock_mode" | "db_error";
+}
+
+export async function publishGuideLocation(
+  role: UserRole | null | undefined,
+  coords: Coordinates,
+  distanceToNextMeters: number | null,
+  currentKilometer?: number,
+): Promise<WriteResult> {
+  if (!canEmitGuideUpdates(role)) {
+    return { ok: false, reason: "forbidden_role" };
+  }
+
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    return { ok: true, reason: "mock_mode" };
+  }
+
+  const patch: Partial<RaceStateRow> = {
+    current_lat: coords.lat,
+    current_lng: coords.lng,
+    distance_to_next_meters: distanceToNextMeters,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (typeof currentKilometer === "number") {
+    patch.current_kilometer = currentKilometer;
+  }
+
+  const { error } = await client
+    .from("race_state")
+    .update(patch)
+    .eq("id", RACE_STATE_ROW_ID);
+
+  return error ? { ok: false, reason: "db_error" } : { ok: true };
+}
+
+export async function publishRaceState(
+  role: UserRole | null | undefined,
+  nextState: RaceState,
+): Promise<WriteResult> {
+  if (!canEmitGuideUpdates(role)) {
+    return { ok: false, reason: "forbidden_role" };
+  }
+
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    return { ok: true, reason: "mock_mode" };
+  }
+
+  const { error } = await client
+    .from("race_state")
+    .update(mapRaceStateToRowPatch(nextState))
+    .eq("id", RACE_STATE_ROW_ID);
+
+  return error ? { ok: false, reason: "db_error" } : { ok: true };
+}
