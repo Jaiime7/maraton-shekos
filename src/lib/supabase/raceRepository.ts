@@ -1,14 +1,73 @@
 import type {
   Checkpoint,
+  CheckpointType,
   Coordinates,
   RaceState,
   RaceStatus,
   UserRole,
 } from "@/types/marathon";
 import { getSupabaseBrowserClient } from "./client";
-import { INITIAL_MOCK_RACE_STATE } from "./mocks";
+import { INITIAL_MOCK_RACE_STATE, MOCK_CHECKPOINTS } from "./mocks";
 
 export const RACE_STATE_ROW_ID = "main";
+
+export interface CheckpointRow {
+  id: string;
+  kilometer: number;
+  title: string;
+  clue: string;
+  lat: number;
+  lng: number;
+  radius_meters: number;
+  type: CheckpointType;
+  friend_name: string | null;
+  friend_avatar_url: string | null;
+  reward_or_game_title: string;
+  reward_or_game_description: string;
+  media_url: string | null;
+}
+
+export function mapRowToCheckpoint(row: CheckpointRow): Checkpoint {
+  return {
+    id: row.id,
+    kilometer: row.kilometer,
+    title: row.title,
+    clue: row.clue,
+    coordinates: { lat: row.lat, lng: row.lng },
+    radiusMeters: row.radius_meters ?? 30,
+    type: row.type,
+    friendName: row.friend_name ?? undefined,
+    friendAvatarUrl: row.friend_avatar_url ?? undefined,
+    rewardOrGameTitle: row.reward_or_game_title,
+    rewardOrGameDescription: row.reward_or_game_description,
+    mediaUrl: row.media_url ?? undefined,
+  };
+}
+
+export async function fetchCheckpoints(): Promise<{
+  checkpoints: Checkpoint[];
+  source: "supabase" | "mock";
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    return { checkpoints: MOCK_CHECKPOINTS, source: "mock" };
+  }
+
+  const { data, error } = await client
+    .from("checkpoints")
+    .select("*")
+    .order("kilometer", { ascending: true })
+    .returns<CheckpointRow[]>();
+
+  if (error || !data || data.length === 0) {
+    return { checkpoints: MOCK_CHECKPOINTS, source: "mock" };
+  }
+
+  return {
+    checkpoints: data.map(mapRowToCheckpoint),
+    source: "supabase",
+  };
+}
 
 export interface RaceStateRow {
   id: string;

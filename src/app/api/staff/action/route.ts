@@ -4,13 +4,15 @@ import {
   applyCheckpointUnlock,
   INITIAL_MOCK_RACE_STATE,
   mapRaceStateToRowPatch,
+  mapRowToCheckpoint,
   mapRowToRaceState,
   MOCK_CHECKPOINTS,
   RACE_STATE_ROW_ID,
+  type CheckpointRow,
   type RaceStateRow,
 } from "@/lib/supabase";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import type { RaceState } from "@/types/marathon";
+import type { Checkpoint, RaceState } from "@/types/marathon";
 
 type StaffActionType =
   | "verify_pin"
@@ -147,7 +149,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const checkpoint = MOCK_CHECKPOINTS.find(
+    let activeCheckpoints: Checkpoint[] = MOCK_CHECKPOINTS;
+    if (serverClient) {
+      const { data: dbCheckpoints } = await serverClient
+        .from("checkpoints")
+        .select("*")
+        .order("kilometer", { ascending: true })
+        .returns<CheckpointRow[]>();
+      if (dbCheckpoints && dbCheckpoints.length > 0) {
+        activeCheckpoints = dbCheckpoints.map(mapRowToCheckpoint);
+      }
+    }
+
+    const checkpoint = activeCheckpoints.find(
       (cp) => cp.id === body.checkpointId,
     );
     if (!checkpoint) {
@@ -160,7 +174,7 @@ export async function POST(request: Request) {
     const unlocked = applyCheckpointUnlock(
       currentState,
       checkpoint,
-      MOCK_CHECKPOINTS,
+      activeCheckpoints,
       nowIso,
     );
 

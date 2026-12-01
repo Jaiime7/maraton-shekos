@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { calculateHaversineMeters, HeartMap } from "@/features/map";
 import {
+  fetchCheckpoints,
   fetchRaceState,
   INITIAL_MOCK_RACE_STATE,
   isSupabaseConfigured,
@@ -35,10 +36,12 @@ export interface StaffDashboardProps {
  */
 export function StaffDashboard({
   initialRaceState = INITIAL_MOCK_RACE_STATE,
-  checkpoints = MOCK_CHECKPOINTS,
+  checkpoints: initialCheckpoints = MOCK_CHECKPOINTS,
   route = MOCK_ROUTE,
   onStateChange,
 }: StaffDashboardProps) {
+  const [checkpoints, setCheckpoints] =
+    useState<Checkpoint[]>(initialCheckpoints);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.sessionStorage.getItem(STAFF_AUTH_STORAGE_KEY) === "1";
@@ -57,6 +60,12 @@ export function StaffDashboard({
   useEffect(() => {
     if (!isUnlocked) return;
     let active = true;
+
+    void fetchCheckpoints().then(({ checkpoints: loaded, source }) => {
+      if (active && source === "supabase") {
+        setCheckpoints(loaded);
+      }
+    });
 
     void fetchRaceState().then(({ state, source }) => {
       if (active && source === "supabase") {

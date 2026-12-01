@@ -4,8 +4,9 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { CheckpointModal, FinisherCard } from "@/features/checkpoints";
 import { HeartMap } from "@/features/map";
-import { MOCK_CHECKPOINTS, MOCK_ROUTE } from "@/lib/supabase";
+import { MOCK_ROUTE } from "@/lib/supabase";
 import type { Checkpoint, Coordinates } from "@/types/marathon";
+import { useCheckpoints } from "../hooks/useCheckpoints";
 import { usePlayerSession } from "../hooks/usePlayerSession";
 import { useRaceState } from "../hooks/useRaceState";
 import { useWakeLock } from "../hooks/useWakeLock";
@@ -17,6 +18,7 @@ import { RacePanel } from "./RacePanel";
  */
 export function RunDemoView() {
   const { session } = usePlayerSession();
+  const { checkpoints } = useCheckpoints();
   const [activeCheckpoint, setActiveCheckpoint] = useState<Checkpoint | null>(
     null,
   );
@@ -40,7 +42,7 @@ export function RunDemoView() {
     emitLocation,
   } = useRaceState({
     role: session?.role,
-    checkpoints: MOCK_CHECKPOINTS,
+    checkpoints,
     onForcedCheckpoint: openCheckpointExperience,
   });
 
@@ -50,7 +52,7 @@ export function RunDemoView() {
   );
 
   const nextCheckpoint =
-    MOCK_CHECKPOINTS.find(
+    checkpoints.find(
       (cp) => !raceState.progress.completedCheckpointIds.includes(cp.id),
     ) ?? null;
 
@@ -96,7 +98,7 @@ export function RunDemoView() {
         <HeartMap
           role={session.role}
           raceState={raceState}
-          checkpoints={MOCK_CHECKPOINTS}
+          checkpoints={checkpoints}
           route={MOCK_ROUTE}
           onLocationUpdate={canWrite ? handleLocationUpdate : undefined}
           onCheckpointReached={canWrite ? handleUnlock : undefined}
@@ -159,7 +161,7 @@ export function RunDemoView() {
           session={session}
           progress={raceState.progress}
           nextCheckpoint={nextCheckpoint}
-          checkpoints={MOCK_CHECKPOINTS}
+          checkpoints={checkpoints}
           onManualUnlock={canWrite ? handleUnlock : undefined}
           wakeLockActive={wakeLockActive}
         />
@@ -175,7 +177,7 @@ export function RunDemoView() {
       {showFinisher && (
         <FinisherCard
           progress={raceState.progress}
-          checkpoints={MOCK_CHECKPOINTS}
+          checkpoints={checkpoints}
           onViewMap={() => setShowFinisher(false)}
         />
       )}
