@@ -271,47 +271,50 @@ export function HeartMap({
       </button>
 
       {/* Map canvas: real Google Maps when API key exists, SVG preview otherwise */}
-      {apiKey ? (
-        <APIProvider apiKey={apiKey}>
-          <Map
-            defaultCenter={initialCenter}
-            defaultZoom={15}
-            mapId={mapId}
-            styles={mapId ? undefined : LIGHT_MINIMAL_MAP_STYLES}
-            disableDefaultUI
-            gestureHandling="greedy"
-            clickableIcons={false}
-            className="h-full w-full"
-          >
-            <HeartRouteOverlay
-              routePath={route.path}
-              completedPath={completedPath}
-              pendingPath={pendingPath}
-              checkpoints={checkpoints}
-              completedCheckpointIds={raceState.progress.completedCheckpointIds}
-              nextCheckpointId={nextCheckpoint?.id ?? null}
-              currentLocation={activeLocation}
-              raceStatus={raceState.status}
-              recenterTrigger={recenterTrigger}
-              simulatorClickEnabled={simulatorClickEnabled}
-              onMapClick={handleSimulatorMapClick}
-            />
-          </Map>
-        </APIProvider>
-      ) : (
-        <FallbackHeartMap
-          routePath={route.path}
-          completedPath={completedPath}
-          pendingPath={pendingPath}
-          checkpoints={checkpoints}
-          completedCheckpointIds={raceState.progress.completedCheckpointIds}
-          nextCheckpointId={nextCheckpoint?.id ?? null}
-          currentLocation={activeLocation}
-          isFinished={raceState.status === "finished"}
-          simulatorClickEnabled={simulatorClickEnabled}
-          onMapClick={handleSimulatorMapClick}
-        />
-      )}
+      <div className="absolute inset-0 h-full w-full">
+        {apiKey ? (
+          <APIProvider apiKey={apiKey}>
+            <Map
+              defaultCenter={initialCenter}
+              defaultZoom={15}
+              mapId={mapId}
+              styles={mapId ? undefined : LIGHT_MINIMAL_MAP_STYLES}
+              disableDefaultUI
+              gestureHandling="greedy"
+              clickableIcons={false}
+              style={{ width: "100%", height: "100%" }}
+              className="h-full w-full"
+            >
+              <HeartRouteOverlay
+                routePath={route.path}
+                completedPath={completedPath}
+                pendingPath={pendingPath}
+                checkpoints={checkpoints}
+                completedCheckpointIds={raceState.progress.completedCheckpointIds}
+                nextCheckpointId={nextCheckpoint?.id ?? null}
+                currentLocation={activeLocation}
+                raceStatus={raceState.status}
+                recenterTrigger={recenterTrigger}
+                simulatorClickEnabled={simulatorClickEnabled}
+                onMapClick={handleSimulatorMapClick}
+              />
+            </Map>
+          </APIProvider>
+        ) : (
+          <FallbackHeartMap
+            routePath={route.path}
+            completedPath={completedPath}
+            pendingPath={pendingPath}
+            checkpoints={checkpoints}
+            completedCheckpointIds={raceState.progress.completedCheckpointIds}
+            nextCheckpointId={nextCheckpoint?.id ?? null}
+            currentLocation={activeLocation}
+            isFinished={raceState.status === "finished"}
+            simulatorClickEnabled={simulatorClickEnabled}
+            onMapClick={handleSimulatorMapClick}
+          />
+        )}
+      </div>
 
       {/* Dev-only GPS Simulator */}
       {isDevMode && isGuide && (

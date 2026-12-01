@@ -102,29 +102,31 @@ export function RunDemoView() {
           onCheckpointReached={canWrite ? handleUnlock : undefined}
         />
 
-        {/* Floating top controls */}
-        <Link
-          href="/"
-          className="absolute top-3 left-3 z-20 flex min-h-10 items-center rounded-xl bg-white/95 px-3.5 text-xs font-extrabold text-neutral-900 shadow-md backdrop-blur"
-        >
-          ← Inicio
-        </Link>
+        {/* Floating top-left controls (leaves top-right clear for HeartMap telemetry) */}
+        <div className="absolute top-3 left-3 z-20 flex items-center gap-2">
+          <Link
+            href="/"
+            className="flex min-h-10 items-center rounded-xl bg-white/95 px-3.5 text-xs font-extrabold text-neutral-900 shadow-md backdrop-blur"
+          >
+            ← Inicio
+          </Link>
 
-        <span
-          className={`absolute top-3 right-3 z-20 rounded-full px-3 py-1.5 text-xs font-extrabold shadow-md ${
-            isRealtimeConnected
-              ? "bg-emerald-100 text-emerald-900"
+          <span
+            className={`rounded-full px-3 py-1.5 text-xs font-extrabold shadow-md ${
+              isRealtimeConnected
+                ? "bg-emerald-100 text-emerald-900"
+                : isMockMode
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-white/95 text-neutral-700"
+            }`}
+          >
+            {isRealtimeConnected
+              ? "En vivo · Supabase"
               : isMockMode
-                ? "bg-amber-100 text-amber-900"
-                : "bg-white/95 text-neutral-700"
-          }`}
-        >
-          {isRealtimeConnected
-            ? "En vivo · Supabase"
-            : isMockMode
-              ? "Modo mock"
-              : "Conectando…"}
-        </span>
+                ? "Modo mock"
+                : "Conectando…"}
+          </span>
+        </div>
 
         {canWrite && raceState.status === "not_started" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
