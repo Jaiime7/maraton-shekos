@@ -50,7 +50,7 @@
 ---
 
 ## Integración y Prueba de Campo (Últimos 3 días)
-- [ ] Integrar `<HeartMap />` (Dev A) + `<RacePanel />` y `<CheckpointModal />` (Dev B) en `src/app/run/page.tsx`
+- [x] Integrar `<HeartMap />` (Dev A) + `<RacePanel />` y `<CheckpointModal />` (Dev B) en `src/app/run/page.tsx`
 - [ ] Cargar coordenadas reales del corazón (6 km) y contenido definitivo (fotos, pistas, juegos)
 - [ ] Desplegar en Vercel (HTTPS) con restricciones de API Key y cuotas en Google Cloud
 - [ ] **Prueba real en exteriores** con iOS y Android (Guía emitiendo GPS + amigos viendo la bola de nieve en vivo + Wake Lock + Control Maestro)

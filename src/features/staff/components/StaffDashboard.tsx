@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { calculateHaversineMeters, HeartMap } from "@/features/map";
 import {
+  fetchRaceState,
   INITIAL_MOCK_RACE_STATE,
+  isSupabaseConfigured,
   MOCK_CHECKPOINTS,
   MOCK_ROUTE,
+  subscribeToRaceState,
 } from "@/lib/supabase";
 import type { Checkpoint, RaceState, RouteGeometry } from "@/types/marathon";
 import { LiveRadarStats } from "./LiveRadarStats";
@@ -14,6 +17,7 @@ import { MasterControls } from "./MasterControls";
 import { StaffPinGate } from "./StaffPinGate";
 
 const STAFF_AUTH_STORAGE_KEY = "maraton_staff_unlocked";
+const STAFF_PIN_STORAGE_KEY = "maraton_staff_pin";
 
 export interface StaffDashboardProps {
   /** Optional external state (e.g. from Supabase Realtime when wired by Dev B). */
@@ -39,10 +43,71 @@ export function StaffDashboard({
     if (typeof window === "undefined") return false;
     return window.sessionStorage.getItem(STAFF_AUTH_STORAGE_KEY) === "1";
   });
+  const [staffPin, setStaffPin] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return window.sessionStorage.getItem(STAFF_PIN_STORAGE_KEY) ?? "";
+  });
 
   const [raceState, setRaceState] = useState<RaceState>(initialRaceState);
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const [lastActionMessage, setLastActionMessage] = useState<string | null>(
     null,
+  );
+
+  useEffect(() => {
+    if (!isUnlocked) return;
+    let active = true;
+
+    void fetchRaceState().then(({ state, source }) => {
+      if (active && source === "supabase") {
+        setRaceState(state);
+      }
+    });
+
+    const unsubscribe = subscribeToRaceState({
+      onStateChange: (next) => {
+        if (active) {
+          setRaceState(next);
+        }
+      },
+      onStatusChange: (connected) => {
+        if (active) {
+          setIsRealtimeConnected(connected);
+        }
+      },
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [isUnlocked]);
+
+  const sendStaffAction = useCallback(
+    async (
+      action: "start" | "pause" | "resume" | "reset" | "force_checkpoint",
+      checkpointId?: string,
+    ) => {
+      if (!isSupabaseConfigured() || !staffPin) return;
+      try {
+        const response = await fetch("/api/staff/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: staffPin, action, checkpointId }),
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as {
+          ok?: boolean;
+          state?: RaceState;
+        };
+        if (data.ok && data.state) {
+          setRaceState(data.state);
+        }
+      } catch {
+        // Optimistic local state remains active if network briefly drops.
+      }
+    },
+    [staffPin],
   );
 
   const commitState = useCallback(
@@ -79,17 +144,21 @@ export function StaffDashboard({
     route.path,
   ]);
 
-  const handleAuthenticated = useCallback(() => {
+  const handleAuthenticated = useCallback((verifiedPin: string) => {
     if (typeof window !== "undefined") {
       window.sessionStorage.setItem(STAFF_AUTH_STORAGE_KEY, "1");
+      window.sessionStorage.setItem(STAFF_PIN_STORAGE_KEY, verifiedPin);
     }
+    setStaffPin(verifiedPin);
     setIsUnlocked(true);
   }, []);
 
   const handleLock = useCallback(() => {
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem(STAFF_AUTH_STORAGE_KEY);
+      window.sessionStorage.removeItem(STAFF_PIN_STORAGE_KEY);
     }
+    setStaffPin("");
     setIsUnlocked(false);
   }, []);
 
@@ -107,7 +176,8 @@ export function StaffDashboard({
       }),
       "Carrera iniciada en vivo.",
     );
-  }, [commitState]);
+    void sendStaffAction("start");
+  }, [commitState, sendStaffAction]);
 
   const handlePauseRace = useCallback(() => {
     const nowIso = new Date().toISOString();
@@ -122,7 +192,8 @@ export function StaffDashboard({
       }),
       "Carrera pausada por Staff.",
     );
-  }, [commitState]);
+    void sendStaffAction("pause");
+  }, [commitState, sendStaffAction]);
 
   const handleResumeRace = useCallback(() => {
     const nowIso = new Date().toISOString();
@@ -137,7 +208,8 @@ export function StaffDashboard({
       }),
       "Carrera reanudada por Staff.",
     );
-  }, [commitState]);
+    void sendStaffAction("resume");
+  }, [commitState, sendStaffAction]);
 
   const handleForceCheckpoint = useCallback(
     (checkpoint: Checkpoint) => {
@@ -187,8 +259,9 @@ export function StaffDashboard({
         },
         `Checkpoint "${checkpoint.title}" desbloqueado remotamente.`,
       );
+      void sendStaffAction("force_checkpoint", checkpoint.id);
     },
-    [checkpoints, commitState],
+    [checkpoints, commitState, sendStaffAction],
   );
 
   const handleResetRace = useCallback(() => {
@@ -216,7 +289,8 @@ export function StaffDashboard({
       }),
       "Estado de carrera reiniciado a Km 0.",
     );
-  }, [checkpoints, commitState, route.path]);
+    void sendStaffAction("reset");
+  }, [checkpoints, commitState, route.path, sendStaffAction]);
 
   if (!isUnlocked) {
     return <StaffPinGate onAuthenticated={handleAuthenticated} />;
@@ -238,7 +312,8 @@ export function StaffDashboard({
               Panel de Staff
             </h1>
             <p className="text-xs text-slate-400">
-              Fernando &amp; Carla · Corazón 6 km
+              Fernando &amp; Carla ·{" "}
+              {isRealtimeConnected ? "En vivo (Supabase)" : "Modo local"}
             </p>
           </div>
         </div>

@@ -3,16 +3,17 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { CheckpointModal, FinisherCard } from "@/features/checkpoints";
-import { MOCK_CHECKPOINTS } from "@/lib/supabase";
-import type { Checkpoint } from "@/types/marathon";
+import { HeartMap } from "@/features/map";
+import { MOCK_CHECKPOINTS, MOCK_ROUTE } from "@/lib/supabase";
+import type { Checkpoint, Coordinates } from "@/types/marathon";
 import { usePlayerSession } from "../hooks/usePlayerSession";
 import { useRaceState } from "../hooks/useRaceState";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { RacePanel } from "./RacePanel";
 
 /**
- * Standalone /run view wired to Supabase Realtime (with automatic mock fallback).
- * Keeps src/app/run/page.tsx minimal so integrating <HeartMap /> is conflict-free.
+ * Full /run experience integrating Dev A (<HeartMap />) and Dev B
+ * (<RacePanel />, <CheckpointModal />, <FinisherCard />, Realtime & Wake Lock).
  */
 export function RunDemoView() {
   const { session } = usePlayerSession();
@@ -21,7 +22,7 @@ export function RunDemoView() {
   );
   const [showFinisher, setShowFinisher] = useState(false);
 
-  const handleForcedCheckpoint = useCallback((checkpoint: Checkpoint) => {
+  const openCheckpointExperience = useCallback((checkpoint: Checkpoint) => {
     if (checkpoint.type === "finish") {
       setShowFinisher(true);
     } else {
@@ -36,10 +37,11 @@ export function RunDemoView() {
     canWrite,
     startRace,
     unlockCheckpoint,
+    emitLocation,
   } = useRaceState({
     role: session?.role,
     checkpoints: MOCK_CHECKPOINTS,
-    onForcedCheckpoint: handleForcedCheckpoint,
+    onForcedCheckpoint: openCheckpointExperience,
   });
 
   const isGuide = session?.role === "guide";
@@ -52,16 +54,22 @@ export function RunDemoView() {
       (cp) => !raceState.progress.completedCheckpointIds.includes(cp.id),
     ) ?? null;
 
-  const handleManualUnlock = (checkpoint: Checkpoint) => {
-    if (!canWrite) return;
-    unlockCheckpoint(checkpoint);
+  const handleUnlock = useCallback(
+    (checkpoint: Checkpoint) => {
+      if (!canWrite) return;
+      unlockCheckpoint(checkpoint);
+      openCheckpointExperience(checkpoint);
+    },
+    [canWrite, unlockCheckpoint, openCheckpointExperience],
+  );
 
-    if (checkpoint.type === "finish") {
-      setShowFinisher(true);
-    } else {
-      setActiveCheckpoint(checkpoint);
-    }
-  };
+  const handleLocationUpdate = useCallback(
+    (coords: Coordinates, distanceToNextMeters: number) => {
+      if (!canWrite) return;
+      emitLocation(coords, distanceToNextMeters);
+    },
+    [canWrite, emitLocation],
+  );
 
   if (!session) {
     return (
@@ -83,70 +91,74 @@ export function RunDemoView() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-neutral-100">
-      {/* Top 65% slot reserved for <HeartMap /> (Dev A) */}
-      <div className="relative flex min-h-[45dvh] flex-1 flex-col items-center justify-center gap-3 bg-gradient-to-b from-rose-50 to-neutral-200 p-6 text-center">
+      {/* Top 65% — Live 6 km Heart Map (Dev A) */}
+      <div className="relative h-[58dvh] min-h-[320px] w-full flex-1">
+        <HeartMap
+          role={session.role}
+          raceState={raceState}
+          checkpoints={MOCK_CHECKPOINTS}
+          route={MOCK_ROUTE}
+          onLocationUpdate={canWrite ? handleLocationUpdate : undefined}
+          onCheckpointReached={canWrite ? handleUnlock : undefined}
+        />
+
+        {/* Floating top controls */}
         <Link
           href="/"
-          className="absolute top-4 left-4 flex min-h-10 items-center rounded-xl bg-white/90 px-3.5 text-xs font-bold text-neutral-900 shadow-sm backdrop-blur"
+          className="absolute top-3 left-3 z-20 flex min-h-10 items-center rounded-xl bg-white/95 px-3.5 text-xs font-extrabold text-neutral-900 shadow-md backdrop-blur"
         >
           ← Inicio
         </Link>
 
         <span
-          className={`absolute top-4 right-4 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
+          className={`absolute top-3 right-3 z-20 rounded-full px-3 py-1.5 text-xs font-extrabold shadow-md ${
             isRealtimeConnected
-              ? "bg-emerald-100 text-emerald-800"
+              ? "bg-emerald-100 text-emerald-900"
               : isMockMode
                 ? "bg-amber-100 text-amber-900"
-                : "bg-neutral-200 text-neutral-700"
+                : "bg-white/95 text-neutral-700"
           }`}
         >
           {isRealtimeConnected
             ? "En vivo · Supabase"
             : isMockMode
-              ? "Modo mock local"
+              ? "Modo mock"
               : "Conectando…"}
         </span>
 
-        <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-neutral-700 shadow-sm">
-          Zona de Mapa (Dev A — &lt;HeartMap /&gt;)
-        </span>
-        <p className="max-w-xs text-sm font-medium text-neutral-700">
-          Estado actual:{" "}
-          <strong className="font-extrabold text-neutral-950">
-            {raceState.status}
-          </strong>
-        </p>
-
         {canWrite && raceState.status === "not_started" && (
-          <button
-            type="button"
-            onClick={startRace}
-            className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-rose-700"
-          >
-            Iniciar carrera
-          </button>
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+            <button
+              type="button"
+              onClick={startRace}
+              className="pointer-events-auto flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-rose-600 px-6 text-sm font-extrabold text-white shadow-lg transition active:scale-[0.99] hover:bg-rose-700"
+            >
+              Iniciar carrera (Km 0)
+            </button>
+          </div>
         )}
 
         {raceState.status === "finished" && !showFinisher && (
-          <button
-            type="button"
-            onClick={() => setShowFinisher(true)}
-            className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-neutral-950 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-neutral-800"
-          >
-            Ver tarjeta Finisher
-          </button>
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+            <button
+              type="button"
+              onClick={() => setShowFinisher(true)}
+              className="pointer-events-auto flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-neutral-950 px-6 text-sm font-extrabold text-white shadow-lg transition hover:bg-neutral-800"
+            >
+              Ver tarjeta Finisher
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Bottom RacePanel (Dev B) */}
+      {/* Bottom 35% — Race Panel (Dev B) */}
       <div className="mx-auto w-full max-w-lg">
         <RacePanel
           session={session}
           progress={raceState.progress}
           nextCheckpoint={nextCheckpoint}
           checkpoints={MOCK_CHECKPOINTS}
-          onManualUnlock={canWrite ? handleManualUnlock : undefined}
+          onManualUnlock={canWrite ? handleUnlock : undefined}
           wakeLockActive={wakeLockActive}
         />
       </div>

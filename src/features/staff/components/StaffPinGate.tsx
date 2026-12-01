@@ -6,7 +6,7 @@ import Link from "next/link";
 import { verifyStaffPin } from "../actions";
 
 interface StaffPinGateProps {
-  onAuthenticated: () => void;
+  onAuthenticated: (verifiedPin: string) => void;
 }
 
 /**
@@ -25,7 +25,7 @@ export function StaffPinGate({ onAuthenticated }: StaffPinGateProps) {
     startTransition(async () => {
       const result = await verifyStaffPin(pin);
       if (result.ok) {
-        onAuthenticated();
+        onAuthenticated(pin);
       } else {
         setError(result.error ?? "PIN incorrecto.");
         setPin("");
