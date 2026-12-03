@@ -1,4 +1,4 @@
-export type UserRole = 'guide' | 'friend' | 'staff';
+export type UserRole = 'couple' | 'guide' | 'friend' | 'staff';
 export type CheckpointType = 'friend' | 'digital' | 'finish';
 
 export interface Coordinates {

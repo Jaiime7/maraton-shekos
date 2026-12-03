@@ -15,7 +15,7 @@
 ---
 
 ## 2. Decisiones Técnicas Cerradas
-- **Dinámica de carrera:** Ruta única de **6 km en forma de corazón**. Fernando y Carla corren juntos acompañados por **7 amigos en estilo bola de nieve**.
+- **Dinámica de carrera:** Ruta única de **6 km en forma de corazón**. Fernando y Karla corren juntos acompañados por **7 amigos en estilo bola de nieve**.
 - **Quién lleva la app:** El **Guía del Km 0** (`role: 'guide'`) es el único que emite ubicación GPS y desbloquea checkpoints. Los amigos (`role: 'friend'`) abren la app en **solo lectura** para seguir en vivo por dónde viene la bola de nieve.
 - **Motor de mapa:** Google Maps JavaScript API vía `@vis.gl/react-google-maps`. No desmontar `<Map>` al actualizar coordenadas GPS (evita consumir cargas extra de cuota).
 - **Compatibilidad iOS Safari:**

@@ -17,6 +17,7 @@ interface HeartRouteOverlayProps {
   recenterTrigger: number;
   simulatorClickEnabled: boolean;
   onMapClick?: (coords: Coordinates) => void;
+  fitFullRouteOnInit?: boolean;
 }
 
 /**
@@ -36,6 +37,7 @@ export function HeartRouteOverlay({
   recenterTrigger,
   simulatorClickEnabled,
   onMapClick,
+  fitFullRouteOnInit = true,
 }: HeartRouteOverlayProps) {
   const map = useMap();
   const mapsLib = useMapsLibrary("maps");
@@ -54,16 +56,24 @@ export function HeartRouteOverlay({
     onMapClickRef.current = onMapClick;
   }, [onMapClick]);
 
-  // 1. Fit initial heart bounds once when map is ready
+  // 1. Fit initial bounds once when map is ready (for couple surprise mode, zoom on start/current pin instead of spoiling full heart)
   useEffect(() => {
     if (!map || routePath.length === 0 || hasFittedInitialRef.current) return;
+    if (!fitFullRouteOnInit) {
+      if (currentLocation) {
+        map.panTo(currentLocation);
+        map.setZoom(16);
+      }
+      hasFittedInitialRef.current = true;
+      return;
+    }
     const bounds = new google.maps.LatLngBounds();
     for (const pt of routePath) {
       bounds.extend(pt);
     }
     map.fitBounds(bounds, { top: 48, right: 32, bottom: 48, left: 32 });
     hasFittedInitialRef.current = true;
-  }, [map, routePath]);
+  }, [map, routePath, fitFullRouteOnInit, currentLocation]);
 
   // 2. Auto zoom-out & glowing heartbeat animation on Km 6 finish
   useEffect(() => {
@@ -189,7 +199,9 @@ export function HeartRouteOverlay({
     };
   }, []);
 
-  // 6. Render checkpoint markers + pulsing geofence circle on next checkpoint
+  const completedKey = completedCheckpointIds.join(",");
+
+  // 6. Render checkpoint markers + clean static geofence ring on next checkpoint
   useEffect(() => {
     if (!map || !mapsLib || !markerLib) return;
 
@@ -199,8 +211,10 @@ export function HeartRouteOverlay({
     }
     checkpointMarkersRef.current = [];
 
+    const completedSet = new Set(completedKey ? completedKey.split(",") : []);
+
     for (const cp of checkpoints) {
-      const isCompleted = completedCheckpointIds.includes(cp.id);
+      const isCompleted = completedSet.has(cp.id);
       const isNext = cp.id === nextCheckpointId;
       const isFinish = cp.type === "finish";
 
@@ -238,17 +252,16 @@ export function HeartRouteOverlay({
       checkpointMarkersRef.current.push(marker);
     }
 
-    // Pulsing geofence ring around the next checkpoint
+    // Static geofence ring around the next checkpoint (zero main-thread timer thrash)
     const nextCp = checkpoints.find((cp) => cp.id === nextCheckpointId) ?? null;
     if (nextPulseCircleRef.current) {
       nextPulseCircleRef.current.setMap(null);
       nextPulseCircleRef.current = null;
     }
 
-    let pulseInterval: ReturnType<typeof setInterval> | null = null;
     if (nextCp) {
       const baseRadius = nextCp.radiusMeters > 0 ? nextCp.radiusMeters : 30;
-      const circle = new mapsLib.Circle({
+      nextPulseCircleRef.current = new mapsLib.Circle({
         map,
         center: nextCp.coordinates,
         radius: baseRadius,
@@ -260,22 +273,9 @@ export function HeartRouteOverlay({
         clickable: false,
         zIndex: 5,
       });
-      nextPulseCircleRef.current = circle;
-
-      let step = 0;
-      pulseInterval = setInterval(() => {
-        step = (step + 1) % 20;
-        const wave = Math.sin((step / 20) * Math.PI);
-        circle.setRadius(baseRadius + wave * 18);
-        circle.setOptions({
-          fillOpacity: 0.24 - wave * 0.14,
-          strokeOpacity: 0.9 - wave * 0.5,
-        });
-      }, 90);
     }
 
     return () => {
-      if (pulseInterval) clearInterval(pulseInterval);
       for (const marker of checkpointMarkersRef.current) {
         marker.setMap(null);
       }
@@ -283,7 +283,7 @@ export function HeartRouteOverlay({
       nextPulseCircleRef.current?.setMap(null);
       nextPulseCircleRef.current = null;
     };
-  }, [map, mapsLib, markerLib, checkpoints, completedCheckpointIds, nextCheckpointId]);
+  }, [map, mapsLib, markerLib, checkpoints, completedKey, nextCheckpointId]);
 
   // 7. Render live snowball pin
   useEffect(() => {

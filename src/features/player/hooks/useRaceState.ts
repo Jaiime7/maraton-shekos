@@ -32,30 +32,35 @@ export function useRaceState({
   const [raceState, setRaceState] = useState<RaceState>(INITIAL_MOCK_RACE_STATE);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const lastForcedTriggerRef = useRef<string | null>(null);
+  const lastLocationPublishMsRef = useRef<number>(0);
   const onForcedRef = useRef(onForcedCheckpoint);
+  const checkpointsRef = useRef(checkpoints);
 
   useEffect(() => {
     onForcedRef.current = onForcedCheckpoint;
   }, [onForcedCheckpoint]);
 
+  useEffect(() => {
+    checkpointsRef.current = checkpoints;
+  }, [checkpoints]);
+
   const isMockMode = !isSupabaseConfigured();
   const canWrite = canEmitGuideUpdates(role);
 
-  const handleIncomingState = useCallback(
-    (incoming: RaceState) => {
-      setRaceState(incoming);
+  const handleIncomingState = useCallback((incoming: RaceState) => {
+    setRaceState(incoming);
 
-      const forced = incoming.forcedCheckpointEvent;
-      if (forced && forced.triggeredAt !== lastForcedTriggerRef.current) {
-        lastForcedTriggerRef.current = forced.triggeredAt;
-        const matched = checkpoints.find((cp) => cp.id === forced.checkpointId);
-        if (matched) {
-          onForcedRef.current?.(matched);
-        }
+    const forced = incoming.forcedCheckpointEvent;
+    if (forced && forced.triggeredAt !== lastForcedTriggerRef.current) {
+      lastForcedTriggerRef.current = forced.triggeredAt;
+      const matched = checkpointsRef.current.find(
+        (cp) => cp.id === forced.checkpointId,
+      );
+      if (matched) {
+        onForcedRef.current?.(matched);
       }
-    },
-    [checkpoints],
-  );
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -128,6 +133,12 @@ export function useRaceState({
       currentKilometer?: number,
     ) => {
       if (!canWrite) return;
+
+      const nowMs = Date.now();
+      if (nowMs - lastLocationPublishMsRef.current < 2500) {
+        return;
+      }
+      lastLocationPublishMsRef.current = nowMs;
 
       const nowIso = new Date().toISOString();
       setRaceState((prev) => ({

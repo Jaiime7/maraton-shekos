@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Maratón Sorpresa — Fernando & Carla",
+  title: "Maratón Sorpresa — Fernando & Karla",
   description: "12 km, dos rutas, un solo corazón.",
 };
 

@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import {
+  fetchClaimedFriends,
+  subscribeToClaimedFriends,
+} from "@/lib/supabase";
 import type { UserRole } from "@/types/marathon";
+import { useCheckpoints } from "../hooks/useCheckpoints";
 import { usePlayerSession } from "../hooks/usePlayerSession";
 
 const ROLE_LABELS: Record<UserRole, string> = {
+  couple: "Novios · Fernando & Karla (Emite GPS)",
   guide: "Guía Km 0 (Emite GPS)",
   friend: "Pelotón (En vivo)",
   staff: "Staff",
@@ -16,18 +22,118 @@ const ROLE_LABELS: Record<UserRole, string> = {
 export function RoleSelector() {
   const router = useRouter();
   const { session, selectRole, resetSession } = usePlayerSession();
-  const [friendName, setFriendName] = useState("");
-  const [showFriendForm, setShowFriendForm] = useState(false);
+  const { checkpoints } = useCheckpoints();
+  const [pendingRole, setPendingRole] = useState<
+    "couple" | "guide" | "friend" | null
+  >(null);
+  const [selectedFriendName, setSelectedFriendName] = useState("");
+  const [claimedFriends, setClaimedFriends] = useState<string[]>([]);
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [isVerifyingPin, setIsVerifyingPin] = useState(false);
+  const [confirmRoleReset, setConfirmRoleReset] = useState(false);
 
-  const handleSelectGuide = () => {
-    selectRole("guide");
-    router.push("/run");
+  const pelotonFriends = useMemo(
+    () =>
+      checkpoints
+        .filter((cp, index) => index > 0 && Boolean(cp.friendName))
+        .map((cp) => cp.friendName as string),
+    [checkpoints],
+  );
+
+  const claimedSet = useMemo(
+    () => new Set(claimedFriends.map((name) => name.toLowerCase())),
+    [claimedFriends],
+  );
+
+  useEffect(() => {
+    if (pendingRole !== "friend") return;
+    let active = true;
+
+    void fetchClaimedFriends().then((list) => {
+      if (active) setClaimedFriends(list);
+    });
+
+    const unsubscribe = subscribeToClaimedFriends((nextList) => {
+      if (active) setClaimedFriends(nextList);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [pendingRole]);
+
+  const handleOpenProtectedRole = (role: "couple" | "guide" | "friend") => {
+    setPendingRole(role);
+    setSelectedFriendName("");
+    setPin("");
+    setPinError(null);
   };
 
-  const handleConfirmFriend = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleConfirmProtectedRole = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault();
-    selectRole("friend", friendName);
-    router.push("/run");
+    if (!pendingRole || !pin.trim()) return;
+    if (pendingRole === "friend" && !selectedFriendName) {
+      setPinError("Selecciona tu nombre de la lista del pelotón.");
+      return;
+    }
+
+    setIsVerifyingPin(true);
+    setPinError(null);
+
+    const action =
+      pendingRole === "couple" ? "verify_couple_pin" : "verify_pin";
+
+    try {
+      const response = await fetch("/api/staff/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pin: pin.trim(),
+          action,
+          claimFriendName:
+            pendingRole === "friend" ? selectedFriendName : undefined,
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        claimedFriends?: string[];
+      };
+
+      if (!response.ok) {
+        if (Array.isArray(data.claimedFriends)) {
+          setClaimedFriends(data.claimedFriends);
+        }
+        setPinError(
+          response.status === 409 && data.error
+            ? data.error
+            : pendingRole === "couple"
+              ? "PIN incorrecto. Pista: vuestra fecha especial (DDMMAA)."
+              : "PIN incorrecto. Solo el equipo tiene acceso a este modo.",
+        );
+        if (response.status === 409) {
+          setSelectedFriendName("");
+        } else {
+          setPin("");
+        }
+        return;
+      }
+
+      selectRole(
+        pendingRole,
+        pendingRole === "friend" ? selectedFriendName : undefined,
+      );
+      router.push("/run");
+    } catch {
+      setPinError("Error de conexión al verificar el PIN. Inténtalo de nuevo.");
+    } finally {
+      setIsVerifyingPin(false);
+    }
   };
 
   const handleContinueSession = () => {
@@ -45,13 +151,13 @@ export function RoleSelector() {
       >
         <header className="flex flex-col items-center gap-3 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-rose-700">
-            6 km · Ruta Corazón
+            Maratón Sorpresa · El Retiro
           </span>
           <h1 className="text-4xl font-extrabold tracking-tight text-neutral-950">
-            Fernando &amp; Carla
+            Fernando &amp; Karla
           </h1>
           <p className="max-w-xs text-base font-medium text-neutral-600">
-            Maratón sorpresa preboda. Elige cómo participas en la bola de nieve.
+            Maratón sorpresa preboda. Elige cómo participas hoy.
           </p>
         </header>
 
@@ -77,80 +183,209 @@ export function RoleSelector() {
             <button
               type="button"
               onClick={handleContinueSession}
-              className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-5 text-base font-bold text-white transition active:scale-[0.99] hover:bg-rose-700"
+              className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-5 text-base font-extrabold text-white shadow-sm transition active:scale-[0.99] hover:bg-rose-700"
             >
-              Continuar carrera
+              Volver a la carrera →
             </button>
 
-            <button
-              type="button"
-              onClick={resetSession}
-              className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-neutral-100 px-5 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-200"
-            >
-              Cambiar de rol
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3.5">
-            <button
-              type="button"
-              onClick={handleSelectGuide}
-              className="flex min-h-16 w-full cursor-pointer flex-col items-start justify-center rounded-2xl bg-rose-600 px-5 py-4 text-left text-white shadow-sm transition active:scale-[0.99] hover:bg-rose-700"
-            >
-              <span className="text-lg font-extrabold leading-tight">
-                Soy el Guía (Iniciar / Llevar carrera)
-              </span>
-              <span className="mt-1 text-sm font-medium text-rose-100">
-                Emite GPS en directo y activa los checkpoints y sorpresas
-              </span>
-            </button>
-
-            {!showFriendForm ? (
+            {!confirmRoleReset ? (
               <button
                 type="button"
-                onClick={() => setShowFriendForm(true)}
-                className="flex min-h-16 w-full cursor-pointer flex-col items-start justify-center rounded-2xl border-2 border-neutral-900 bg-white px-5 py-4 text-left text-neutral-950 shadow-sm transition active:scale-[0.99] hover:bg-neutral-100"
+                onClick={() => setConfirmRoleReset(true)}
+                className="mx-auto mt-1 cursor-pointer py-2 text-xs font-semibold text-neutral-500 underline underline-offset-4 transition hover:text-neutral-800"
               >
-                <span className="text-lg font-extrabold leading-tight">
-                  Soy del Pelotón (Ver en vivo)
-                </span>
-                <span className="mt-1 text-sm font-medium text-neutral-600">
-                  Modo espectador · Sigue dónde viene la bola de nieve
-                </span>
+                ¿Elegiste el rol equivocado? Cambiar de perfil
               </button>
             ) : (
-              <form
-                onSubmit={handleConfirmFriend}
-                className="flex flex-col gap-3 rounded-2xl border-2 border-neutral-900 bg-white p-5 shadow-sm"
-              >
-                <label
-                  htmlFor="friend-name"
-                  className="text-sm font-bold text-neutral-900"
+              <div className="mt-1 flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-left">
+                <p className="text-xs font-bold text-amber-950">
+                  ¿Seguro que quieres cambiar de rol? El recorrido global sigue
+                  guardado, pero saldrás de tu dorsal actual (
+                  {session.dorsalNumber}).
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRoleReset(false)}
+                    className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-white px-3 text-xs font-bold text-neutral-800 ring-1 ring-neutral-300 hover:bg-neutral-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmRoleReset(false);
+                      resetSession();
+                    }}
+                    className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-neutral-900 px-3 text-xs font-bold text-white hover:bg-neutral-800"
+                  >
+                    Sí, cambiar rol
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {/* Primary hero option: Fernando & Karla (protected by couple PIN 200227) */}
+            <button
+              type="button"
+              onClick={() => handleOpenProtectedRole("couple")}
+              className="flex min-h-24 w-full cursor-pointer flex-col items-start justify-center rounded-3xl bg-gradient-to-br from-rose-600 via-rose-600 to-pink-600 px-6 py-5 text-left text-white shadow-lg shadow-rose-600/25 ring-2 ring-rose-500/40 transition active:scale-[0.99] hover:from-rose-700 hover:to-pink-700"
+            >
+              <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                Protagonistas
+              </span>
+              <span className="mt-1.5 text-2xl font-extrabold leading-tight">
+                Soy Fernando o Karla
+              </span>
+              <span className="mt-1 text-sm font-medium text-rose-100">
+                ¡Empieza vuestra maratón sorpresa por El Retiro!
+              </span>
+            </button>
+
+            {/* Secondary PIN-protected team options: Guide & Peloton */}
+            {!pendingRole ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenProtectedRole("guide")}
+                  className="flex min-h-14 w-full cursor-pointer flex-col items-start justify-center rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-left text-neutral-900 shadow-xs transition active:scale-[0.99] hover:border-neutral-400 hover:bg-neutral-50"
                 >
-                  Tu nombre para el dorsal (opcional)
-                </label>
-                <input
-                  id="friend-name"
-                  type="text"
-                  maxLength={24}
-                  value={friendName}
-                  onChange={(event) => setFriendName(event.target.value)}
-                  placeholder="Ej. Jaime"
-                  className="min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-4 text-base font-medium text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
-                />
+                  <span className="text-sm font-extrabold leading-tight">
+                    Soy el Guía 🔒
+                  </span>
+                  <span className="mt-0.5 text-xs font-medium text-neutral-500">
+                    Emite GPS y controla checkpoints
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenProtectedRole("friend")}
+                  className="flex min-h-14 w-full cursor-pointer flex-col items-start justify-center rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-left text-neutral-900 shadow-xs transition active:scale-[0.99] hover:border-neutral-400 hover:bg-neutral-50"
+                >
+                  <span className="text-sm font-extrabold leading-tight">
+                    Soy del Pelotón 🔒
+                  </span>
+                  <span className="mt-0.5 text-xs font-medium text-neutral-500">
+                    Ver en vivo la bola de nieve
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleConfirmProtectedRole}
+                className="flex flex-col gap-3 rounded-2xl border border-neutral-300 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-extrabold text-neutral-950">
+                    {pendingRole === "couple"
+                      ? "Acceso Fernando & Karla ❤️"
+                      : pendingRole === "guide"
+                        ? "Acceso Guía Km 0 🔒"
+                        : "Acceso Pelotón 🔒"}
+                  </p>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                    Requiere PIN
+                  </span>
+                </div>
+
+                {pendingRole === "friend" && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-bold text-neutral-700">
+                      ¿Quién eres del pelotón?
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {pelotonFriends.map((name) => {
+                        const isTaken = claimedSet.has(name.toLowerCase());
+                        const isSelected = selectedFriendName === name;
+
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            disabled={isTaken || isVerifyingPin}
+                            onClick={() => {
+                              setSelectedFriendName(name);
+                              setPinError(null);
+                            }}
+                            className={`flex min-h-11 items-center justify-between rounded-xl border px-3 text-xs font-extrabold transition ${
+                              isTaken
+                                ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400 line-through"
+                                : isSelected
+                                  ? "cursor-pointer border-neutral-950 bg-neutral-950 text-white"
+                                  : "cursor-pointer border-neutral-300 bg-neutral-50 text-neutral-900 hover:border-neutral-500 hover:bg-white"
+                            }`}
+                          >
+                            <span className="truncate">{name}</span>
+                            {isTaken && (
+                              <span className="ml-1 shrink-0 text-[10px] font-bold text-emerald-700 no-underline">
+                                ✓
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="team-pin-input"
+                    className="text-xs font-bold text-neutral-700"
+                  >
+                    {pendingRole === "couple"
+                      ? "Vuestra fecha secreta (PIN)"
+                      : "Contraseña / PIN del equipo"}
+                  </label>
+                  <input
+                    id="team-pin-input"
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="one-time-code"
+                    placeholder="••••"
+                    value={pin}
+                    onChange={(event) => setPin(event.target.value)}
+                    disabled={isVerifyingPin}
+                    className="min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-4 text-center font-mono text-xl tracking-[0.35em] text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
+                  />
+                </div>
+
+                {pinError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-bold text-rose-700 ring-1 ring-rose-200"
+                  >
+                    {pinError}
+                  </p>
+                )}
+
                 <div className="flex gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setShowFriendForm(false)}
+                    onClick={() => {
+                      setPendingRole(null);
+                      setPin("");
+                      setPinError(null);
+                    }}
+                    disabled={isVerifyingPin}
                     className="flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-neutral-100 px-4 text-sm font-semibold text-neutral-800 hover:bg-neutral-200"
                   >
                     Volver
                   </button>
                   <button
                     type="submit"
-                    className="flex min-h-12 flex-[2] cursor-pointer items-center justify-center rounded-xl bg-neutral-950 px-4 text-base font-bold text-white hover:bg-neutral-800"
+                    disabled={
+                      isVerifyingPin ||
+                      pin.trim().length === 0 ||
+                      (pendingRole === "friend" && !selectedFriendName)
+                    }
+                    className="flex min-h-12 flex-[2] cursor-pointer items-center justify-center rounded-xl bg-neutral-950 px-4 text-sm font-bold text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Ver carrera en vivo
+                    {isVerifyingPin ? "Verificando..." : "Entrar"}
                   </button>
                 </div>
               </form>
@@ -164,7 +399,7 @@ export function RoleSelector() {
           href="/staff"
           className="inline-flex min-h-12 items-center px-4 text-sm font-semibold text-neutral-500 underline underline-offset-4 transition hover:text-neutral-900"
         >
-          Acceso Staff
+          Acceso Staff 🔒
         </Link>
       </footer>
     </main>

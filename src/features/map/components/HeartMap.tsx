@@ -28,12 +28,15 @@ import { HeartRouteOverlay } from "./HeartRouteOverlay";
  * Public integration contract defined in docs/SYNC.md.
  */
 export interface HeartMapProps {
-  role: UserRole; // Solo 'guide' emite GPS; 'friend' es solo lectura
+  role: UserRole; // Solo 'guide' y 'couple' emiten GPS; 'friend' es solo lectura
   raceState: RaceState;
   checkpoints: Checkpoint[];
   route: RouteGeometry;
   onLocationUpdate?: (coords: Coordinates, distanceToNextMeters: number) => void;
   onCheckpointReached?: (checkpoint: Checkpoint) => void;
+  /** Optional Staff map-picking mode: enables clicking on the map to return coordinates. */
+  mapClickEnabled?: boolean;
+  onMapClick?: (coords: Coordinates) => void;
 }
 
 const TOTAL_HEART_KM = 6;
@@ -45,12 +48,15 @@ export function HeartMap({
   route,
   onLocationUpdate,
   onCheckpointReached,
+  mapClickEnabled = false,
+  onMapClick,
 }: HeartMapProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? "";
   const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || undefined;
   const isDevMode = process.env.NEXT_PUBLIC_DEV_MODE === "true";
 
-  const isGuide = role === "guide";
+  const isEmitter = role === "guide" || role === "couple";
+  const isCouple = role === "couple";
 
   const [simulatorEnabled, setSimulatorEnabled] = useState(false);
   const [simulatorRatio, setSimulatorRatio] = useState(0);
@@ -77,27 +83,27 @@ export function HeartMap({
     [checkpoints, raceState.progress.completedCheckpointIds],
   );
 
-  // Real GPS tracking — strictly active ONLY for 'guide' when simulator is off
+  // Real GPS tracking — active for 'guide' and 'couple' (fail-safe redundancy) when simulator is off
   const {
     coords: liveGpsCoords,
     accuracyMeters,
     error: gpsError,
     isWatching,
   } = useGeolocation({
-    enabled: isGuide && !simulatorEnabled,
+    enabled: isEmitter && !simulatorEnabled,
   });
 
   // Resolve the active snowball pin position
   const activeLocation: Coordinates | null = useMemo(() => {
-    if (isGuide && simulatorEnabled) {
+    if (isEmitter && simulatorEnabled) {
       return simulatedCoords;
     }
-    if (isGuide && liveGpsCoords) {
+    if (isEmitter && liveGpsCoords) {
       return liveGpsCoords;
     }
     return raceState.progress.currentLocation ?? route.path[0] ?? null;
   }, [
-    isGuide,
+    isEmitter,
     simulatorEnabled,
     simulatedCoords,
     liveGpsCoords,
@@ -113,14 +119,23 @@ export function HeartMap({
     );
   }, [activeLocation, nextCheckpoint]);
 
+  const totalRouteKm = useMemo(
+    () =>
+      checkpoints.length > 0
+        ? Math.max(...checkpoints.map((cp) => cp.kilometer), 1)
+        : TOTAL_HEART_KM,
+    [checkpoints],
+  );
+
   // Compute normalized heart progress (0..1) to split completed vs pending route
   const progressRatio = useMemo(() => {
     if (raceState.status === "finished") return 1;
-    if (isGuide && simulatorEnabled) return simulatorRatio;
+    if (isEmitter && simulatorEnabled) return simulatorRatio;
+    if (raceState.status === "not_started") return 0;
 
     const kmHint = Math.max(
       0,
-      Math.min(1, raceState.progress.currentKilometer / TOTAL_HEART_KM),
+      Math.min(1, raceState.progress.currentKilometer / totalRouteKm),
     );
     if (!activeLocation || route.path.length < 2) return kmHint;
 
@@ -129,7 +144,8 @@ export function HeartMap({
   }, [
     raceState.status,
     raceState.progress.currentKilometer,
-    isGuide,
+    totalRouteKm,
+    isEmitter,
     simulatorEnabled,
     simulatorRatio,
     activeLocation,
@@ -141,15 +157,39 @@ export function HeartMap({
     [route.path, progressRatio],
   );
 
-  const initialCenter = useMemo(
-    () => getRouteBounds(route.path).center,
-    [route.path],
+  // Surprise mode for Fernando & Karla: hide the pending heart outline and future
+  // checkpoints until they finish, revealing the heart stroke bit by bit as they run.
+  const hideFutureRoute = isCouple && raceState.status !== "finished";
+
+  const visiblePendingPath = useMemo(
+    () => (hideFutureRoute ? [] : pendingPath),
+    [hideFutureRoute, pendingPath],
   );
 
-  // Emit location updates & check geofencing when 'guide' moves (real GPS or simulator)
+  const visibleCheckpoints = useMemo(() => {
+    if (!hideFutureRoute) return checkpoints;
+    const completedSet = new Set(raceState.progress.completedCheckpointIds);
+    return checkpoints.filter(
+      (cp) => completedSet.has(cp.id) || cp.id === nextCheckpoint?.id,
+    );
+  }, [
+    hideFutureRoute,
+    checkpoints,
+    raceState.progress.completedCheckpointIds,
+    nextCheckpoint,
+  ]);
+
+  const initialCenter = useMemo(() => {
+    if (hideFutureRoute && activeLocation) {
+      return activeLocation;
+    }
+    return getRouteBounds(route.path).center;
+  }, [hideFutureRoute, activeLocation, route.path]);
+
+  // Emit location updates & check geofencing when 'guide' or 'couple' moves (real GPS or simulator)
   const lastEmittedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isGuide || !activeLocation) return;
+    if (!isEmitter || !activeLocation) return;
     if (!simulatorEnabled && !liveGpsCoords) return;
 
     const locationKey = `${activeLocation.lat.toFixed(6)},${activeLocation.lng.toFixed(6)},${distanceToNextMeters}`;
@@ -168,7 +208,7 @@ export function HeartMap({
       onCheckpointReachedRef.current?.(nextCheckpoint);
     }
   }, [
-    isGuide,
+    isEmitter,
     simulatorEnabled,
     liveGpsCoords,
     activeLocation,
@@ -205,12 +245,23 @@ export function HeartMap({
     const projection = projectPointOntoPath(
       nextCheckpoint.coordinates,
       route.path,
-      nextCheckpoint.kilometer / TOTAL_HEART_KM,
+      nextCheckpoint.kilometer / totalRouteKm,
     );
     setSimulatorRatio(projection.progressRatio);
-  }, [nextCheckpoint, route.path]);
+  }, [nextCheckpoint, route.path, totalRouteKm]);
 
-  const simulatorClickEnabled = isDevMode && isGuide && simulatorEnabled;
+  const simulatorClickEnabled = isDevMode && isEmitter && simulatorEnabled;
+  const effectiveMapClickEnabled = mapClickEnabled || simulatorClickEnabled;
+  const handleEffectiveMapClick = useCallback(
+    (coords: Coordinates) => {
+      if (mapClickEnabled && onMapClick) {
+        onMapClick(coords);
+        return;
+      }
+      handleSimulatorMapClick(coords);
+    },
+    [mapClickEnabled, onMapClick, handleSimulatorMapClick],
+  );
 
   return (
     <div className="relative h-full w-full min-h-[45dvh] overflow-hidden bg-slate-100">
@@ -219,7 +270,7 @@ export function HeartMap({
         <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-extrabold text-slate-900 shadow-md ring-1 ring-slate-200 backdrop-blur">
           <span
             className={`h-2.5 w-2.5 rounded-full ${
-              isGuide
+              isEmitter
                 ? simulatorEnabled
                   ? "animate-pulse bg-amber-500"
                   : isWatching
@@ -228,12 +279,14 @@ export function HeartMap({
                 : "animate-pulse bg-rose-500"
             }`}
           />
-          {isGuide
+          {isEmitter
             ? simulatorEnabled
               ? "GPS Simulado"
               : accuracyMeters !== null
                 ? `GPS ±${accuracyMeters}m`
-                : "GPS Guía"
+                : isCouple
+                  ? "GPS Novios"
+                  : "GPS Guía"
             : "En vivo · Solo lectura"}
         </div>
 
@@ -245,13 +298,13 @@ export function HeartMap({
 
         {raceState.status === "finished" && (
           <div className="animate-bounce rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-lg ring-2 ring-white">
-            ❤️ ¡Corazón de 6 km completado!
+            ❤️ ¡Corazón completado!
           </div>
         )}
       </div>
 
-      {/* GPS error banner (guide only, non-blocking) */}
-      {isGuide && !simulatorEnabled && gpsError && (
+      {/* GPS error banner (guide/couple only, non-blocking) */}
+      {isEmitter && !simulatorEnabled && gpsError && (
         <div
           role="status"
           className="absolute top-16 left-3 right-3 z-10 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 shadow-md ring-1 ring-amber-300"
@@ -288,15 +341,16 @@ export function HeartMap({
               <HeartRouteOverlay
                 routePath={route.path}
                 completedPath={completedPath}
-                pendingPath={pendingPath}
-                checkpoints={checkpoints}
+                pendingPath={visiblePendingPath}
+                checkpoints={visibleCheckpoints}
                 completedCheckpointIds={raceState.progress.completedCheckpointIds}
                 nextCheckpointId={nextCheckpoint?.id ?? null}
                 currentLocation={activeLocation}
                 raceStatus={raceState.status}
                 recenterTrigger={recenterTrigger}
-                simulatorClickEnabled={simulatorClickEnabled}
-                onMapClick={handleSimulatorMapClick}
+                simulatorClickEnabled={effectiveMapClickEnabled}
+                onMapClick={handleEffectiveMapClick}
+                fitFullRouteOnInit={!hideFutureRoute}
               />
             </Map>
           </APIProvider>
@@ -304,20 +358,20 @@ export function HeartMap({
           <FallbackHeartMap
             routePath={route.path}
             completedPath={completedPath}
-            pendingPath={pendingPath}
-            checkpoints={checkpoints}
+            pendingPath={visiblePendingPath}
+            checkpoints={visibleCheckpoints}
             completedCheckpointIds={raceState.progress.completedCheckpointIds}
             nextCheckpointId={nextCheckpoint?.id ?? null}
             currentLocation={activeLocation}
             isFinished={raceState.status === "finished"}
-            simulatorClickEnabled={simulatorClickEnabled}
-            onMapClick={handleSimulatorMapClick}
+            simulatorClickEnabled={effectiveMapClickEnabled}
+            onMapClick={handleEffectiveMapClick}
           />
         )}
       </div>
 
       {/* Dev-only GPS Simulator */}
-      {isDevMode && isGuide && (
+      {isDevMode && isEmitter && (
         <GpsSimulator
           enabled={simulatorEnabled}
           progressRatio={simulatorRatio}

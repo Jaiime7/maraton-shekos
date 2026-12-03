@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckpointModal, FinisherCard } from "@/features/checkpoints";
-import { HeartMap } from "@/features/map";
+import { buildSmoothHeartRoute, HeartMap } from "@/features/map";
 import { MOCK_ROUTE } from "@/lib/supabase";
-import type { Checkpoint, Coordinates } from "@/types/marathon";
+import type { Checkpoint, Coordinates, RouteGeometry } from "@/types/marathon";
 import { useCheckpoints } from "../hooks/useCheckpoints";
 import { usePlayerSession } from "../hooks/usePlayerSession";
 import { useRaceState } from "../hooks/useRaceState";
@@ -17,12 +18,20 @@ import { RacePanel } from "./RacePanel";
  * (<RacePanel />, <CheckpointModal />, <FinisherCard />, Realtime & Wake Lock).
  */
 export function RunDemoView() {
+  const router = useRouter();
   const { session } = usePlayerSession();
   const { checkpoints } = useCheckpoints();
+  const liveRoute = useMemo<RouteGeometry>(() => {
+    if (checkpoints.length >= 2) {
+      return buildSmoothHeartRoute(checkpoints);
+    }
+    return MOCK_ROUTE;
+  }, [checkpoints]);
   const [activeCheckpoint, setActiveCheckpoint] = useState<Checkpoint | null>(
     null,
   );
   const [showFinisher, setShowFinisher] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const openCheckpointExperience = useCallback((checkpoint: Checkpoint) => {
     if (checkpoint.type === "finish") {
@@ -46,9 +55,8 @@ export function RunDemoView() {
     onForcedCheckpoint: openCheckpointExperience,
   });
 
-  const isGuide = session?.role === "guide";
   const { isActive: wakeLockActive } = useWakeLock(
-    Boolean(isGuide && raceState.status === "running"),
+    Boolean(canWrite && raceState.status === "running"),
   );
 
   const nextCheckpoint =
@@ -99,19 +107,21 @@ export function RunDemoView() {
           role={session.role}
           raceState={raceState}
           checkpoints={checkpoints}
-          route={MOCK_ROUTE}
+          route={liveRoute}
           onLocationUpdate={canWrite ? handleLocationUpdate : undefined}
           onCheckpointReached={canWrite ? handleUnlock : undefined}
         />
 
         {/* Floating top-left controls (leaves top-right clear for HeartMap telemetry) */}
         <div className="absolute top-3 left-3 z-20 flex items-center gap-2">
-          <Link
-            href="/"
-            className="flex min-h-10 items-center rounded-xl bg-white/95 px-3.5 text-xs font-extrabold text-neutral-900 shadow-md backdrop-blur"
+          <button
+            type="button"
+            onClick={() => setShowExitConfirm(true)}
+            aria-label="Opciones de salida de carrera"
+            className="flex min-h-10 cursor-pointer items-center rounded-xl bg-white/90 px-3 text-xs font-bold text-neutral-700 shadow-md backdrop-blur transition hover:bg-white hover:text-neutral-950"
           >
-            ← Inicio
-          </Link>
+            Salir
+          </button>
 
           <span
             className={`rounded-full px-3 py-1.5 text-xs font-extrabold shadow-md ${
@@ -180,6 +190,50 @@ export function RunDemoView() {
           checkpoints={checkpoints}
           onViewMap={() => setShowFinisher(false)}
         />
+      )}
+
+      {/* Anti-accidental exit confirmation modal */}
+      {showExitConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exit-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/70 p-5 backdrop-blur-xs"
+        >
+          <div className="flex w-full max-w-sm flex-col gap-4 rounded-3xl bg-white p-6 text-neutral-950 shadow-2xl">
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="exit-confirm-title"
+                className="text-lg font-extrabold text-neutral-950"
+              >
+                ¿Salir de la pantalla de carrera?
+              </h2>
+              <p className="text-sm font-medium text-neutral-600">
+                El recorrido y los checkpoints siguen guardados en vivo,{" "}
+                {canWrite
+                  ? "pero este móvil dejará de emitir GPS mientras estés fuera."
+                  : "pero dejarás de ver el mapa hasta que vuelvas a entrar."}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowExitConfirm(false)}
+                className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-extrabold text-white hover:bg-rose-700"
+              >
+                Seguir en la carrera
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/")}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-neutral-100 px-4 text-xs font-bold text-neutral-700 hover:bg-neutral-200"
+              >
+                Sí, volver al inicio
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );

@@ -16,16 +16,34 @@ import type { Checkpoint, RaceState } from "@/types/marathon";
 
 type StaffActionType =
   | "verify_pin"
+  | "verify_couple_pin"
   | "start"
   | "pause"
   | "resume"
   | "reset"
-  | "force_checkpoint";
+  | "force_checkpoint"
+  | "update_checkpoints";
+
+interface CheckpointUpdateInput {
+  id: string;
+  lat: number;
+  lng: number;
+  kilometer: number;
+  title?: string;
+  clue?: string;
+  radiusMeters?: number;
+  type?: Checkpoint["type"];
+  friendName?: string;
+  rewardOrGameTitle?: string;
+  rewardOrGameDescription?: string;
+}
 
 interface StaffActionPayload {
   pin?: unknown;
   action?: unknown;
   checkpointId?: unknown;
+  checkpoints?: unknown;
+  claimFriendName?: unknown;
 }
 
 function isValidPin(providedPin: string, expectedPin: string): boolean {
@@ -37,22 +55,16 @@ function isValidPin(providedPin: string, expectedPin: string): boolean {
 
 const VALID_ACTIONS: ReadonlySet<StaffActionType> = new Set([
   "verify_pin",
+  "verify_couple_pin",
   "start",
   "pause",
   "resume",
   "reset",
   "force_checkpoint",
+  "update_checkpoints",
 ]);
 
 export async function POST(request: Request) {
-  const expectedPin = process.env.STAFF_PIN;
-  if (!expectedPin) {
-    return NextResponse.json(
-      { ok: false, error: "STAFF_PIN is not configured on the server." },
-      { status: 500 },
-    );
-  }
-
   let body: StaffActionPayload;
   try {
     body = (await request.json()) as StaffActionPayload;
@@ -60,13 +72,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, error: "Invalid JSON body." },
       { status: 400 },
-    );
-  }
-
-  if (typeof body.pin !== "string" || !isValidPin(body.pin, expectedPin)) {
-    return NextResponse.json(
-      { ok: false, error: "Invalid PIN." },
-      { status: 401 },
     );
   }
 
@@ -82,12 +87,156 @@ export async function POST(request: Request) {
 
   const action = body.action as StaffActionType;
 
-  if (action === "verify_pin") {
+  if (action === "verify_couple_pin") {
+    const expectedCouplePin = process.env.COUPLE_PIN || "200227";
+    if (
+      typeof body.pin !== "string" ||
+      !isValidPin(body.pin, expectedCouplePin)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid couple PIN." },
+        { status: 401 },
+      );
+    }
     return NextResponse.json({ ok: true });
+  }
+
+  const expectedPin = process.env.STAFF_PIN;
+  if (!expectedPin) {
+    return NextResponse.json(
+      { ok: false, error: "STAFF_PIN is not configured on the server." },
+      { status: 500 },
+    );
+  }
+
+  if (typeof body.pin !== "string" || !isValidPin(body.pin, expectedPin)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid PIN." },
+      { status: 401 },
+    );
   }
 
   const serverClient = getSupabaseServerClient();
   const nowIso = new Date().toISOString();
+
+  if (action === "verify_pin") {
+    const claimName =
+      typeof body.claimFriendName === "string"
+        ? body.claimFriendName.trim()
+        : "";
+
+    if (claimName && serverClient) {
+      const { data: currentRow, error: selectError } = await serverClient
+        .from("race_state")
+        .select("claimed_friends")
+        .eq("id", RACE_STATE_ROW_ID)
+        .maybeSingle<{ claimed_friends?: string[] | null }>();
+
+      if (!selectError && currentRow) {
+        const existing = Array.isArray(currentRow.claimed_friends)
+          ? currentRow.claimed_friends
+          : [];
+
+        const alreadyClaimed = existing.some(
+          (name) => name.toLowerCase() === claimName.toLowerCase(),
+        );
+        if (alreadyClaimed) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: `${claimName} ya se ha unido al pelotón.`,
+              claimedFriends: existing,
+            },
+            { status: 409 },
+          );
+        }
+
+        const nextClaimed = [...existing, claimName];
+        await serverClient
+          .from("race_state")
+          .update({
+            claimed_friends: nextClaimed,
+            updated_at: nowIso,
+          })
+          .eq("id", RACE_STATE_ROW_ID);
+
+        return NextResponse.json({ ok: true, claimedFriends: nextClaimed });
+      }
+    }
+
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "update_checkpoints") {
+    if (!Array.isArray(body.checkpoints) || body.checkpoints.length === 0) {
+      return NextResponse.json(
+        { ok: false, error: "checkpoints array is required." },
+        { status: 400 },
+      );
+    }
+
+    const validUpdates = (body.checkpoints as CheckpointUpdateInput[]).filter(
+      (cp) =>
+        cp &&
+        typeof cp.id === "string" &&
+        typeof cp.lat === "number" &&
+        Number.isFinite(cp.lat) &&
+        typeof cp.lng === "number" &&
+        Number.isFinite(cp.lng) &&
+        typeof cp.kilometer === "number" &&
+        Number.isFinite(cp.kilometer),
+    );
+
+    if (validUpdates.length === 0) {
+      return NextResponse.json(
+        { ok: false, error: "No valid checkpoints provided." },
+        { status: 400 },
+      );
+    }
+
+    if (serverClient) {
+      const rows = validUpdates.map((cp) => ({
+        id: cp.id,
+        kilometer: cp.kilometer,
+        title: cp.title ?? cp.id,
+        clue: cp.clue ?? "",
+        lat: cp.lat,
+        lng: cp.lng,
+        radius_meters: cp.radiusMeters ?? 30,
+        type: cp.type ?? "friend",
+        friend_name: cp.friendName ?? null,
+        reward_or_game_title: cp.rewardOrGameTitle ?? "",
+        reward_or_game_description: cp.rewardOrGameDescription ?? "",
+      }));
+
+      const { error } = await serverClient
+        .from("checkpoints")
+        .upsert(rows, { onConflict: "id" });
+
+      if (error) {
+        return NextResponse.json(
+          { ok: false, error: "Failed to save checkpoints in Supabase." },
+          { status: 500 },
+        );
+      }
+
+      // If race hasn't started yet, keep the initial pin aligned with point 1
+      const first = validUpdates[0];
+      await serverClient
+        .from("race_state")
+        .update({
+          current_lat: first.lat,
+          current_lng: first.lng,
+          updated_at: nowIso,
+        })
+        .eq("id", RACE_STATE_ROW_ID)
+        .eq("status", "not_started");
+
+      return NextResponse.json({ ok: true, mode: "supabase" });
+    }
+
+    return NextResponse.json({ ok: true, mode: "mock" });
+  }
 
   let currentState: RaceState = INITIAL_MOCK_RACE_STATE;
   if (serverClient) {
@@ -188,9 +337,14 @@ export async function POST(request: Request) {
   }
 
   if (serverClient) {
+    const rowPatch =
+      action === "reset"
+        ? { ...mapRaceStateToRowPatch(nextState), claimed_friends: [] }
+        : mapRaceStateToRowPatch(nextState);
+
     const { error } = await serverClient
       .from("race_state")
-      .update(mapRaceStateToRowPatch(nextState))
+      .update(rowPatch)
       .eq("id", RACE_STATE_ROW_ID);
 
     if (error) {

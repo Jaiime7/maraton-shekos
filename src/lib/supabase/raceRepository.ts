@@ -81,6 +81,7 @@ export interface RaceStateRow {
   finished_at: string | null;
   forced_checkpoint_id: string | null;
   forced_checkpoint_triggered_at: string | null;
+  claimed_friends?: string[] | null;
   updated_at: string;
 }
 
@@ -131,11 +132,11 @@ export function mapRaceStateToRowPatch(
 }
 
 /**
- * GPS & race progress write rule: ONLY the Km 0 Guide may emit live updates
- * from the browser. Friends are strictly read-only spectators.
+ * GPS & race progress write rule: both the Km 0 Guide and the Couple (Fernando & Karla)
+ * emit live updates as redundancy while running together. Friends stay strictly read-only.
  */
 export function canEmitGuideUpdates(role: UserRole | null | undefined): boolean {
-  return role === "guide";
+  return role === "guide" || role === "couple";
 }
 
 /**
@@ -224,8 +225,9 @@ export function subscribeToRaceState({
     return () => {};
   }
 
+  const channelName = `marathon-race-state-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const channel = client
-    .channel("marathon-race-state")
+    .channel(channelName)
     .on(
       "postgres_changes",
       {
@@ -325,4 +327,52 @@ export async function publishRaceState(
     .eq("id", RACE_STATE_ROW_ID);
 
   return error ? { ok: false, reason: "db_error" } : { ok: true };
+}
+
+export async function fetchClaimedFriends(): Promise<string[]> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from("race_state")
+    .select("claimed_friends")
+    .eq("id", RACE_STATE_ROW_ID)
+    .maybeSingle<{ claimed_friends?: string[] | null }>();
+
+  if (error || !data || !Array.isArray(data.claimed_friends)) {
+    return [];
+  }
+
+  return data.claimed_friends;
+}
+
+export function subscribeToClaimedFriends(
+  onChange: (claimedFriends: string[]) => void,
+): () => void {
+  const client = getSupabaseBrowserClient();
+  if (!client) return () => {};
+
+  const channelName = `marathon-claimed-friends-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const channel = client
+    .channel(channelName)
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "race_state",
+        filter: `id=eq.${RACE_STATE_ROW_ID}`,
+      },
+      (payload) => {
+        const row = payload.new as { claimed_friends?: string[] | null } | undefined;
+        if (row && Array.isArray(row.claimed_friends)) {
+          onChange(row.claimed_friends);
+        }
+      },
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
 }

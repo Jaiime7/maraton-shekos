@@ -45,15 +45,21 @@ export function FinisherCard({
     return triggerFinishConfetti();
   }, []);
 
-  const friendCheckpoints = checkpoints.filter((cp) => cp.type === "friend");
+  const peopleCheckpoints = checkpoints.filter(
+    (cp) => Boolean(cp.friendName) || cp.type === "friend",
+  );
   const completedSet = new Set(progress.completedCheckpointIds);
-  const unlockedFriends = friendCheckpoints.filter((cp) =>
+  const unlockedFriends = peopleCheckpoints.filter((cp) =>
     completedSet.has(cp.id),
   ).length;
   const pelotonPercent =
-    friendCheckpoints.length > 0
-      ? Math.round((unlockedFriends / friendCheckpoints.length) * 100)
+    peopleCheckpoints.length > 0
+      ? Math.round((unlockedFriends / peopleCheckpoints.length) * 100)
       : 100;
+  const totalDistanceKm =
+    checkpoints.length > 0
+      ? Math.max(...checkpoints.map((cp) => cp.kilometer), 1)
+      : 6;
 
   return (
     <div
@@ -76,11 +82,12 @@ export function FinisherCard({
             id="finisher-title"
             className="text-3xl font-extrabold tracking-tight text-neutral-950"
           >
-            ¡Fernando &amp; Carla!
+            ¡Fernando &amp; Karla!
           </h2>
           <p className="text-sm font-medium text-neutral-600">
-            Habéis cerrado el corazón completo de 6 km rodeados de todo el
-            pelotón.
+            Habéis cerrado el corazón completo de{" "}
+            {totalDistanceKm.toFixed(1).replace(".", ",")} km rodeados de todo
+            el pelotón.
           </p>
         </div>
 
@@ -99,7 +106,7 @@ export function FinisherCard({
               Distancia
             </p>
             <p className="mt-1 font-mono text-lg font-extrabold text-rose-700 tabular-nums">
-              6,0 km
+              {totalDistanceKm.toFixed(1).replace(".", ",")} km
             </p>
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-2.5 py-3">

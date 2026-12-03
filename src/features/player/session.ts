@@ -3,7 +3,12 @@ import type { PlayerSession, UserRole } from "@/types/marathon";
 export const PLAYER_SESSION_STORAGE_KEY = "maraton_shekos_session_v1";
 const SESSION_CHANGE_EVENT = "maraton-shekos:session-change";
 
-const VALID_ROLES: ReadonlySet<UserRole> = new Set(["guide", "friend", "staff"]);
+const VALID_ROLES: ReadonlySet<UserRole> = new Set([
+  "couple",
+  "guide",
+  "friend",
+  "staff",
+]);
 
 function isValidSession(value: unknown): value is PlayerSession {
   if (typeof value !== "object" || value === null) return false;
@@ -71,6 +76,14 @@ export function createPlayerSession(
   customName?: string,
 ): PlayerSession {
   const trimmedName = customName?.trim();
+
+  if (role === "couple") {
+    return {
+      role: "couple",
+      dorsalNumber: "#01",
+      displayName: trimmedName || "Fernando & Karla",
+    };
+  }
 
   if (role === "guide") {
     return {

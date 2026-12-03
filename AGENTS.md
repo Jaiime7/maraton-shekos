@@ -1,10 +1,10 @@
-# AGENTS.md — Proyecto: Maratón Sorpresa Preboda (Fernando & Carla)
+# AGENTS.md — Proyecto: Maratón Sorpresa Preboda (Fernando & Karla)
 
 ## 1. Visión General del Proyecto
 Aplicación web *mobile-first* (sin descargas ni registros) diseñada para una maratón sorpresa preboda de **6 km en ruta única**, donde todos corren juntos dibujando un **corazón completo** sobre el mapa real.
 
 * **Participantes y dinámica "bola de nieve":**
-  * **Los novios:** Fernando y Carla corren juntos toda la ruta de 6 km.
+  * **Los novios:** Fernando y Karla corren juntos toda la ruta de 6 km.
   * **El guía del Km 0:** Sale desde el principio con los novios y **lleva la app principal abierta** (emite la ubicación GPS del pelotón, dispara los checkpoints/juegos y enseña las sorpresas a los novios).
   * **El pelotón (7 amigos acompañando en bola de nieve):** El resto de amigos espera escondido en distintos kilómetros para sorprender a los novios, entregar regalos/hacer juegos y unirse a correr. Mientras esperan, ven **en vivo en el mapa** por dónde viene la bola de nieve.
   * **Meta (Km 6):** Punto de llegada y cierre del corazón, con foto final de todos juntos.
@@ -70,7 +70,7 @@ Este proyecto lo desarrollan **2 personas en paralelo durante 2 semanas** usando
 ### Pantalla 4: Gran Final — Cierre del Corazón (Km 6)
 * Al llegar al Km 6 (cierre del corazón):
   * El mapa hace un *zoom out* automático mostrando el **corazón completo de 6 km iluminado**.
-  * Muestra tarjeta de *Finisher*: tiempo total, distancia total (6,0 km), barra del pelotón al 100%, mensaje de felicitación para Fernando & Carla y aviso para la foto final juntos.
+  * Muestra tarjeta de *Finisher*: tiempo total, distancia total (6,0 km), barra del pelotón al 100%, mensaje de felicitación para Fernando & Karla y aviso para la foto final juntos.
 
 ### Pantalla 5: Panel de Staff / Control Maestro (`/staff`)
 * Salvavidas operativo (protegido por PIN en servidor) por si falla el móvil del Guía o hay que intervenir en directo.
@@ -146,3 +146,13 @@ export interface RaceState {
   forcedCheckpointEvent?: ForcedCheckpointEvent | null;
 }
 ```
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

@@ -9,6 +9,9 @@ export type {
   UseGeolocationResult,
 } from "./hooks/useGeolocation";
 export {
+  buildGoogleMapsPointUrl,
+  buildGoogleMapsWalkingRouteUrl,
+  buildSmoothHeartRoute,
   calculateHaversineMeters,
   formatDistanceMeters,
   getCumulativeSegmentMeters,

@@ -23,9 +23,11 @@ export function PelotonBar({
   checkpoints,
   completedCheckpointIds,
 }: PelotonBarProps) {
-  const friendCheckpoints = checkpoints.filter((cp) => cp.type === "friend");
+  const peopleCheckpoints = checkpoints.filter(
+    (cp) => Boolean(cp.friendName) || cp.type === "friend",
+  );
   const completedSet = new Set(completedCheckpointIds);
-  const unlockedCount = friendCheckpoints.filter((cp) =>
+  const unlockedCount = peopleCheckpoints.filter((cp) =>
     completedSet.has(cp.id),
   ).length;
 
@@ -36,12 +38,12 @@ export function PelotonBar({
           Pelotón (Bola de nieve)
         </span>
         <span className="font-mono text-xs font-bold text-rose-700 tabular-nums">
-          {unlockedCount} / {friendCheckpoints.length} unidos
+          {unlockedCount} / {peopleCheckpoints.length} unidos
         </span>
       </div>
 
-      <ul className="grid grid-cols-7 gap-1.5">
-        {friendCheckpoints.map((checkpoint, index) => {
+      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+        {peopleCheckpoints.map((checkpoint, index) => {
           const isUnlocked = completedSet.has(checkpoint.id);
           const label = checkpoint.friendName ?? `Amigo ${index + 1}`;
           const initials = getInitials(label, index);

@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { calculateHaversineMeters, HeartMap } from "@/features/map";
+import {
+  buildSmoothHeartRoute,
+  calculateHaversineMeters,
+  HeartMap,
+} from "@/features/map";
 import {
   fetchCheckpoints,
   fetchRaceState,
@@ -12,7 +16,13 @@ import {
   MOCK_ROUTE,
   subscribeToRaceState,
 } from "@/lib/supabase";
-import type { Checkpoint, RaceState, RouteGeometry } from "@/types/marathon";
+import type {
+  Checkpoint,
+  Coordinates,
+  RaceState,
+  RouteGeometry,
+} from "@/types/marathon";
+import { CheckpointEditor } from "./CheckpointEditor";
 import { LiveRadarStats } from "./LiveRadarStats";
 import { MasterControls } from "./MasterControls";
 import { StaffPinGate } from "./StaffPinGate";
@@ -56,6 +66,17 @@ export function StaffDashboard({
   const [lastActionMessage, setLastActionMessage] = useState<string | null>(
     null,
   );
+  const [editingCheckpointId, setEditingCheckpointId] = useState<string | null>(
+    null,
+  );
+  const [isSavingCheckpoints, setIsSavingCheckpoints] = useState(false);
+
+  const liveRoute = useMemo<RouteGeometry>(() => {
+    if (checkpoints.length >= 2) {
+      return buildSmoothHeartRoute(checkpoints);
+    }
+    return route;
+  }, [checkpoints, route]);
 
   useEffect(() => {
     if (!isUnlocked) return;
@@ -301,6 +322,129 @@ export function StaffDashboard({
     void sendStaffAction("reset");
   }, [checkpoints, commitState, route.path, sendStaffAction]);
 
+  const handlePickCheckpointCoords = useCallback(
+    (coords: Coordinates) => {
+      if (!editingCheckpointId) return;
+
+      setCheckpoints((prev) => {
+        const targetIndex = prev.findIndex(
+          (cp) => cp.id === editingCheckpointId,
+        );
+        if (targetIndex === -1) return prev;
+
+        const isStartOrFinish =
+          targetIndex === 0 || targetIndex === prev.length - 1;
+
+        const updatedCoords = prev.map((cp, idx) => {
+          if (idx === targetIndex) {
+            return { ...cp, coordinates: coords };
+          }
+          if (isStartOrFinish && (idx === 0 || idx === prev.length - 1)) {
+            return { ...cp, coordinates: coords };
+          }
+          return cp;
+        });
+
+        let cumulativeMeters = 0;
+        return updatedCoords.map((cp, idx) => {
+          if (idx === 0) {
+            return { ...cp, kilometer: 0 };
+          }
+          cumulativeMeters += calculateHaversineMeters(
+            updatedCoords[idx - 1].coordinates,
+            cp.coordinates,
+          );
+          return {
+            ...cp,
+            kilometer: Math.round((cumulativeMeters / 1000) * 10) / 10,
+          };
+        });
+      });
+
+      const target = checkpoints.find((cp) => cp.id === editingCheckpointId);
+      setLastActionMessage(
+        `Punto movido: ${target?.friendName ?? editingCheckpointId} (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}). Pulsa "Guardar puntos en vivo" para aplicarlo a todos.`,
+      );
+    },
+    [checkpoints, editingCheckpointId],
+  );
+
+  const handleAssignFriend = useCallback(
+    (checkpointId: string, nextFriendName: string) => {
+      setCheckpoints((prev) => {
+        const targetIndex = prev.findIndex((cp) => cp.id === checkpointId);
+        if (targetIndex <= 0) return prev;
+
+        const currentFriend = prev[targetIndex].friendName;
+        if (currentFriend === nextFriendName) return prev;
+
+        const otherIndex = prev.findIndex(
+          (cp, idx) => idx > 0 && cp.friendName === nextFriendName,
+        );
+
+        return prev.map((cp, idx) => {
+          if (idx === targetIndex) {
+            return { ...cp, friendName: nextFriendName };
+          }
+          if (otherIndex !== -1 && idx === otherIndex) {
+            return { ...cp, friendName: currentFriend };
+          }
+          return cp;
+        });
+      });
+
+      setLastActionMessage(
+        `Orden actualizado (${nextFriendName}). Pulsa "Guardar puntos en vivo" para aplicarlo a todos.`,
+      );
+    },
+    [],
+  );
+
+  const handleSaveCheckpoints = useCallback(async () => {
+    setIsSavingCheckpoints(true);
+    try {
+      const payloadCheckpoints = checkpoints.map((cp) => ({
+        id: cp.id,
+        lat: cp.coordinates.lat,
+        lng: cp.coordinates.lng,
+        kilometer: cp.kilometer,
+        title: cp.title,
+        clue: cp.clue,
+        radiusMeters: cp.radiusMeters,
+        type: cp.type,
+        friendName: cp.friendName,
+        rewardOrGameTitle: cp.rewardOrGameTitle,
+        rewardOrGameDescription: cp.rewardOrGameDescription,
+      }));
+
+      const response = await fetch("/api/staff/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pin: staffPin,
+          action: "update_checkpoints",
+          checkpoints: payloadCheckpoints,
+        }),
+      });
+
+      if (!response.ok) {
+        setLastActionMessage(
+          "No se pudo guardar en Supabase. Verifica tu PIN o conexión.",
+        );
+        return;
+      }
+
+      setEditingCheckpointId(null);
+      setLastActionMessage(
+        "Puntos guardados en Supabase. Todos los móviles verán el nuevo corazón al recargar.",
+      );
+    } catch {
+      setLastActionMessage("Error de red al guardar los puntos.");
+    } finally {
+      setIsSavingCheckpoints(false);
+    }
+  }, [checkpoints, staffPin]);
+
   if (!isUnlocked) {
     return <StaffPinGate onAuthenticated={handleAuthenticated} />;
   }
@@ -321,7 +465,7 @@ export function StaffDashboard({
               Panel de Staff
             </h1>
             <p className="text-xs text-slate-400">
-              Fernando &amp; Carla ·{" "}
+              Fernando &amp; Karla ·{" "}
               {isRealtimeConnected ? "En vivo (Supabase)" : "Modo local"}
             </p>
           </div>
@@ -342,7 +486,9 @@ export function StaffDashboard({
           role="staff"
           raceState={raceState}
           checkpoints={checkpoints}
-          route={route}
+          route={liveRoute}
+          mapClickEnabled={Boolean(editingCheckpointId)}
+          onMapClick={handlePickCheckpointCoords}
         />
       </div>
 
@@ -356,6 +502,15 @@ export function StaffDashboard({
             ✓ {lastActionMessage}
           </div>
         )}
+
+        <CheckpointEditor
+          checkpoints={checkpoints}
+          selectedCheckpointId={editingCheckpointId}
+          isSaving={isSavingCheckpoints}
+          onSelectCheckpoint={setEditingCheckpointId}
+          onAssignFriend={handleAssignFriend}
+          onSaveToSupabase={handleSaveCheckpoints}
+        />
 
         <LiveRadarStats
           raceState={raceState}

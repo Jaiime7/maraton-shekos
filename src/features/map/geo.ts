@@ -1,4 +1,4 @@
-import type { Checkpoint, Coordinates } from "@/types/marathon";
+import type { Checkpoint, Coordinates, RouteGeometry } from "@/types/marathon";
 
 const EARTH_RADIUS_METERS = 6_371_000;
 const DEG_TO_RAD = Math.PI / 180;
@@ -301,4 +301,124 @@ export function formatDistanceMeters(meters: number | null): string {
   if (meters === null || Number.isNaN(meters)) return "--";
   if (meters < 1000) return `${Math.round(meters)} m`;
   return `${(meters / 1000).toFixed(2).replace(".", ",")} km`;
+}
+
+/**
+ * Interpolates a smooth Catmull-Rom spline segment between p1 and p2
+ * so every checkpoint stays strictly on the rendered heart curve.
+ */
+function sampleCatmullRomSegment(
+  p0: Coordinates,
+  p1: Coordinates,
+  p2: Coordinates,
+  p3: Coordinates,
+  subdivisions: number,
+): Coordinates[] {
+  const result: Coordinates[] = [];
+  for (let step = 0; step < subdivisions; step++) {
+    const t = step / subdivisions;
+    const t2 = t * t;
+    const t3 = t2 * t;
+
+    const lat =
+      0.5 *
+      (2 * p1.lat +
+        (-p0.lat + p2.lat) * t +
+        (2 * p0.lat - 5 * p1.lat + 4 * p2.lat - p3.lat) * t2 +
+        (-p0.lat + 3 * p1.lat - 3 * p2.lat + p3.lat) * t3);
+
+    const lng =
+      0.5 *
+      (2 * p1.lng +
+        (-p0.lng + p2.lng) * t +
+        (2 * p0.lng - 5 * p1.lng + 4 * p2.lng - p3.lng) * t2 +
+        (-p0.lng + 3 * p1.lng - 3 * p2.lng + p3.lng) * t3);
+
+    result.push({ lat, lng });
+  }
+  return result;
+}
+
+function smoothOpenChain(
+  points: Coordinates[],
+  subdivisionsPerSegment: number = 8,
+): Coordinates[] {
+  if (points.length <= 2) return points;
+
+  const out: Coordinates[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    out.push(...sampleCatmullRomSegment(p0, p1, p2, p3, subdivisionsPerSegment));
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+/**
+ * Builds a smooth heart-shaped RouteGeometry from ordered checkpoints:
+ * splits at the center-top dip (middle checkpoint) into left and right halves
+ * so the bottom tip and top-center V stay crisp while both lobes curve smoothly.
+ */
+export function buildSmoothHeartRoute(checkpoints: Checkpoint[]): RouteGeometry {
+  if (checkpoints.length < 4) {
+    return { path: checkpoints.map((cp) => cp.coordinates) };
+  }
+
+  const coords = checkpoints.map((cp) => cp.coordinates);
+  const centerDipIndex = Math.floor(coords.length / 2);
+
+  const leftHalf = smoothOpenChain(coords.slice(0, centerDipIndex + 1), 8);
+  const rightHalf = smoothOpenChain(coords.slice(centerDipIndex), 8);
+
+  return {
+    path: [...leftHalf, ...rightHalf.slice(1)],
+  };
+}
+
+/**
+ * Builds an official Google Maps Directions URL in walking mode covering
+ * every checkpoint in order (origin -> intermediate waypoints -> destination).
+ */
+export function buildGoogleMapsWalkingRouteUrl(
+  checkpoints: Checkpoint[],
+): string | null {
+  if (checkpoints.length < 2) return null;
+
+  const formatCoord = (c: Coordinates) =>
+    `${c.lat.toFixed(6)},${c.lng.toFixed(6)}`;
+
+  const origin = formatCoord(checkpoints[0].coordinates);
+  const destination = formatCoord(
+    checkpoints[checkpoints.length - 1].coordinates,
+  );
+  const middle = checkpoints.slice(1, -1).map((cp) => formatCoord(cp.coordinates));
+
+  const params = new URLSearchParams({
+    api: "1",
+    origin,
+    destination,
+    travelmode: "walking",
+  });
+
+  if (middle.length > 0) {
+    params.set("waypoints", middle.join("|"));
+  }
+
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+/**
+ * Builds a Google Maps walking directions URL to a single checkpoint so each
+ * peloton friend can navigate directly to their exact waiting spot.
+ */
+export function buildGoogleMapsPointUrl(coords: Coordinates): string {
+  const params = new URLSearchParams({
+    api: "1",
+    destination: `${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`,
+    travelmode: "walking",
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }

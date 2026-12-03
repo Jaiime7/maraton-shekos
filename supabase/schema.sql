@@ -1,4 +1,4 @@
--- Maraton Sorpresa Preboda (Fernando & Carla) — Supabase Schema
+-- Maraton Sorpresa Preboda (Fernando & Karla) — Supabase Schema
 -- Run this script once in the Supabase SQL Editor.
 
 create table if not exists public.race_state (
@@ -14,8 +14,13 @@ create table if not exists public.race_state (
   finished_at timestamptz,
   forced_checkpoint_id text,
   forced_checkpoint_triggered_at timestamptz,
+  claimed_friends text[] not null default '{}',
   updated_at timestamptz not null default now()
 );
+
+-- Safe migration for existing databases:
+alter table public.race_state
+  add column if not exists claimed_friends text[] not null default '{}';
 
 -- Optional table to store real checkpoints without leaking surprises in public Git.
 create table if not exists public.checkpoints (

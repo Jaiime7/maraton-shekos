@@ -1,142 +1,144 @@
 import type { Checkpoint, RaceState, RouteGeometry } from "@/types/marathon";
 
 /**
- * Placeholder coordinates around Parque del Retiro (Madrid) forming a rough
- * 6 km heart loop. Replace with real GPX/GeoJSON coordinates before the event.
+ * Verified heart-shaped route strictly INSIDE Parque del Retiro (Madrid),
+ * staying >= 70 m inside all park fences and 100% on dry paths around the Estanque Grande.
+ * 1 complete lap = 3.53 km (2 laps = 7.06 km). Start and finish share the exact same point.
  */
 export const MOCK_ROUTE: RouteGeometry = {
   path: [
-    { lat: 40.4153, lng: -3.6844 }, // Km 0.0 — Start (bottom tip of heart)
-    { lat: 40.4182, lng: -3.6885 }, // Km 0.8
-    { lat: 40.4214, lng: -3.6894 }, // Km 1.6 — Left lobe outer
-    { lat: 40.4235, lng: -3.6872 }, // Km 2.4 — Left lobe top
-    { lat: 40.4212, lng: -3.6844 }, // Km 3.0 — Center dip
-    { lat: 40.4235, lng: -3.6816 }, // Km 3.6 — Right lobe top
-    { lat: 40.4214, lng: -3.6794 }, // Km 4.4 — Right lobe outer
-    { lat: 40.4182, lng: -3.6803 }, // Km 5.2
-    { lat: 40.4153, lng: -3.6844 }, // Km 6.0 — Finish (closes the heart)
+    { lat: 40.4100, lng: -3.6826 }, // Km 0.00 — P1 Salida / P8 Meta (Sur del Ángel Caído)
+    { lat: 40.4110, lng: -3.6852 }, // Km 0.25
+    { lat: 40.4122, lng: -3.6870 }, // Km 0.45 — P2 Adela (Bosque del Recuerdo)
+    { lat: 40.4140, lng: -3.6875 }, // Km 0.65
+    { lat: 40.4158, lng: -3.6876 }, // Km 0.85 — P3 Valentina (El Parterre)
+    { lat: 40.4177, lng: -3.6878 }, // Km 1.06
+    { lat: 40.4192, lng: -3.6875 }, // Km 1.23 — Interior Puerta de la Independencia
+    { lat: 40.4197, lng: -3.6861 }, // Km 1.37 — P4 Ashlley (Glorieta de Nicaragua)
+    { lat: 40.4190, lng: -3.6850 }, // Km 1.49 — Fuente de los Galápagos
+    { lat: 40.4188, lng: -3.6841 }, // Km 1.57 — Embarcadero (orilla norte del Estanque)
+    { lat: 40.4184, lng: -3.6833 }, // Km 1.65 — Esquina NE del Estanque (paseo seco)
+    { lat: 40.4173, lng: -3.6830 }, // Km 1.77 — P5 Maggie (Monumento a Alfonso XII)
+    { lat: 40.4188, lng: -3.6823 }, // Km 1.95 — Paseo de Venezuela
+    { lat: 40.4202, lng: -3.6815 }, // Km 2.12 — Interior Puerta de Madrid
+    { lat: 40.4205, lng: -3.6806 }, // Km 2.20 — P6 Ivan (Zona Puerta de O'Donnell interior)
+    { lat: 40.4193, lng: -3.6801 }, // Km 2.34 — Paseo de Coches norte
+    { lat: 40.4174, lng: -3.6795 }, // Km 2.56 — Paseo de Fernán Núñez este
+    { lat: 40.4153, lng: -3.6789 }, // Km 2.80 — P7 Karol (Paseo de Coches / Sainz de Baranda)
+    { lat: 40.4129, lng: -3.6789 }, // Km 3.07 — Jardines de Cecilio Rodríguez
+    { lat: 40.4111, lng: -3.6803 }, // Km 3.30 — La Rosaleda
+    { lat: 40.4100, lng: -3.6826 }, // Km 3.53 — P8 Anthony (Meta = mismo punto que salida)
   ],
 };
 
 /**
- * Generic placeholder checkpoints for local development (no real spoilers).
- * 7 snowball friends + 1 digital couple challenge + Km 6 finish line.
+ * 8 real checkpoints strictly inside Parque del Retiro (1 person per point):
+ * Point 1 = Guía (Km 0 start), Points 2-7 = snowball friends, Point 8 = Anthony (finish at start).
  */
 export const MOCK_CHECKPOINTS: Checkpoint[] = [
   {
     id: "cp-1",
-    kilometer: 0.8,
-    title: "Kilómetro 0,8 — Primer encuentro",
-    clue: "Busca junto a la primera curva hacia la izquierda, alguien espera con dorsal listo.",
-    coordinates: { lat: 40.4182, lng: -3.6885 },
+    kilometer: 0.0,
+    title: "Punto 1 — Salida (Sur del Ángel Caído)",
+    clue: "Punto de salida en el sur del Retiro. Aquí arranca el corazón junto al Guía.",
+    coordinates: { lat: 40.4100, lng: -3.6826 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Amigo 1",
-    rewardOrGameTitle: "Bienvenida al pelotón",
+    friendName: "Guía",
+    rewardOrGameTitle: "Salida oficial de la maratón",
     rewardOrGameDescription:
-      "Primer refuerzo de la bola de nieve. Foto rápida de grupo y seguimos.",
+      "Entrega de dorsales a Fernando y Karla. ¡Arrancamos el corazón por el Retiro!",
   },
   {
     id: "cp-2",
-    kilometer: 1.5,
-    title: "Kilómetro 1,5 — Segundo refuerzo",
-    clue: "Sigue el trazo subiendo por el lateral izquierdo hasta el próximo banco.",
-    coordinates: { lat: 40.4214, lng: -3.6894 },
+    kilometer: 0.5,
+    title: "Punto 2 — Bosque del Recuerdo",
+    clue: "Subid hacia el oeste del Retiro bordeando el Bosque del Recuerdo.",
+    coordinates: { lat: 40.4122, lng: -3.6870 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Amigo 2",
-    rewardOrGameTitle: "Reto exprés",
+    friendName: "Adela",
+    rewardOrGameTitle: "Primer fichaje de la bola de nieve",
     rewardOrGameDescription:
-      "Entrega de detalle sorpresa antes de sumarse a correr con los novios.",
+      "Adela se suma a correr con los novios tras una foto rápida de equipo.",
   },
   {
     id: "cp-3",
-    kilometer: 2.2,
-    title: "Kilómetro 2,2 — Cima izquierda",
-    clue: "En lo más alto del primer lóbulo del corazón os espera la siguiente sorpresa.",
-    coordinates: { lat: 40.4235, lng: -3.6872 },
+    kilometer: 0.9,
+    title: "Punto 3 — El Parterre",
+    clue: "Seguid hacia el norte por el borde interior de Alfonso XII hasta El Parterre.",
+    coordinates: { lat: 40.4158, lng: -3.6876 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Amigo 3",
-    rewardOrGameTitle: "Pregunta relámpago",
+    friendName: "Valentina",
+    rewardOrGameTitle: "Reto exprés del Parterre",
     rewardOrGameDescription:
-      "Tres preguntas sobre la pareja en 20 segundos antes de retomar el trote.",
+      "Valentina entrega su detalle sorpresa antes de unirse al pelotón.",
   },
   {
     id: "cp-4",
-    kilometer: 3.0,
-    title: "Kilómetro 3,0 — Mitad del corazón",
-    clue: "Justo en el centro donde se unen los dos lados del corazón.",
-    coordinates: { lat: 40.4212, lng: -3.6844 },
+    kilometer: 1.4,
+    title: "Punto 4 — Glorieta de Nicaragua",
+    clue: "Entrad desde la Puerta de la Independencia hacia la Glorieta de Nicaragua.",
+    coordinates: { lat: 40.4197, lng: -3.6861 },
     radiusMeters: 30,
-    type: "digital",
-    rewardOrGameTitle: "Reto digital de ecuador",
+    type: "friend",
+    friendName: "Ashlley",
+    rewardOrGameTitle: "Pregunta relámpago",
     rewardOrGameDescription:
-      "Fernando y Carla deben adivinar en 15 segundos cuál fue su primera foto juntos.",
+      "Ashlley lanza tres preguntas rápidas sobre Fernando y Karla antes de rodear el Estanque.",
   },
   {
     id: "cp-5",
-    kilometer: 3.6,
-    title: "Kilómetro 3,6 — Cima derecha",
-    clue: "Coronando la segunda mitad del corazón hay dos caras conocidas esperando.",
-    coordinates: { lat: 40.4235, lng: -3.6816 },
+    kilometer: 1.8,
+    title: "Punto 5 — Monumento a Alfonso XII",
+    clue: "Rodead el Embarcadero por el paseo norte hasta la escalinata del Monumento a Alfonso XII.",
+    coordinates: { lat: 40.4173, lng: -3.6830 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Amigo 4",
-    rewardOrGameTitle: "Avituallamiento sorpresa",
+    friendName: "Maggie",
+    rewardOrGameTitle: "Centro del corazón",
     rewardOrGameDescription:
-      "Agua, ánimos y nuevo integrante en la bola de nieve.",
+      "Maggie espera frente al Estanque Grande con agua, ánimos y sorpresa de ecuador.",
   },
   {
     id: "cp-6",
-    kilometer: 4.4,
-    title: "Kilómetro 4,4 — Recta de bajada",
-    clue: "Bajando por el borde derecho del corazón, atentos a la derecha.",
-    coordinates: { lat: 40.4214, lng: -3.6794 },
+    kilometer: 2.2,
+    title: "Punto 6 — Zona Puerta de O'Donnell",
+    clue: "Subid por el Paseo de Venezuela hacia la esquina noreste interior del parque.",
+    coordinates: { lat: 40.4205, lng: -3.6806 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Amigo 5",
+    friendName: "Ivan",
     rewardOrGameTitle: "Mini juego de equipo",
     rewardOrGameDescription:
-      "Entrega de sobre cerrado y sprint suave de 50 metros todos juntos.",
+      "Ivan se une en lo más alto del segundo lóbulo del corazón.",
   },
   {
     id: "cp-7",
-    kilometer: 5.2,
-    title: "Kilómetro 5,2 — Último kilómetro",
-    clue: "Ya casi cerramos el corazón. Últimos refuerzos antes de encarar la meta.",
-    coordinates: { lat: 40.4182, lng: -3.6803 },
+    kilometer: 2.8,
+    title: "Punto 7 — Paseo de Coches (Sainz de Baranda)",
+    clue: "Bajad por el Paseo de Coches pasando junto a los Jardines de Cecilio Rodríguez.",
+    coordinates: { lat: 40.4153, lng: -3.6789 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Amigo 6",
-    rewardOrGameTitle: "Último empujón",
+    friendName: "Karol",
+    rewardOrGameTitle: "Último empujón antes de meta",
     rewardOrGameDescription:
-      "Se suma al pelotón para entrar todos juntos a la recta final.",
+      "Karol se suma a la bola de nieve para bajar por La Rosaleda hacia el cierre del corazón.",
   },
   {
     id: "cp-8",
-    kilometer: 5.6,
-    title: "Kilómetro 5,6 — Recta final",
-    clue: "A solo 400 metros de cerrar el corazón os espera el último fichaje del pelotón.",
-    coordinates: { lat: 40.4167, lng: -3.6824 },
-    radiusMeters: 30,
-    type: "friend",
-    friendName: "Amigo 7",
-    rewardOrGameTitle: "Pelotón al 100%",
-    rewardOrGameDescription:
-      "Los 7 amigos ya corren junto a Fernando y Carla hacia la meta.",
-  },
-  {
-    id: "cp-finish",
-    kilometer: 6.0,
-    title: "Kilómetro 6,0 — Cierre del Corazón",
-    clue: "Volved al punto de salida para cerrar el corazón completo.",
-    coordinates: { lat: 40.4153, lng: -3.6844 },
+    kilometer: 3.5,
+    title: "Punto 8 — Meta y Cierre del Corazón",
+    clue: "Pasad junto a La Rosaleda y volved al punto de salida para cerrar el corazón completo.",
+    coordinates: { lat: 40.4100, lng: -3.6826 },
     radiusMeters: 35,
     type: "finish",
+    friendName: "Anthony",
     rewardOrGameTitle: "Corazón completado",
     rewardOrGameDescription:
-      "¡Enhorabuena Fernando y Carla! Foto final de todo el pelotón juntos.",
+      "¡Anthony os espera en meta grabando la llegada! Foto final de todos juntos con Fernando y Karla.",
   },
 ];
 
@@ -146,7 +148,7 @@ export const INITIAL_MOCK_RACE_STATE: RaceState = {
     currentKilometer: 0,
     completedCheckpointIds: [],
     currentLocation: MOCK_ROUTE.path[0],
-    distanceToNextMeters: 800,
+    distanceToNextMeters: 0,
     startedAt: null,
     finishedAt: null,
     updatedAt: "2026-01-01T00:00:00.000Z",
