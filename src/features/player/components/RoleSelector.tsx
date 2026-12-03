@@ -309,29 +309,33 @@ export function RoleSelector() {
                     </span>
                     <div className="grid grid-cols-2 gap-2">
                       {pelotonFriends.map((name) => {
-                        const isTaken = claimedSet.has(name.toLowerCase());
+                        const hasJoined = claimedSet.has(name.toLowerCase());
                         const isSelected = selectedFriendName === name;
 
                         return (
                           <button
                             key={name}
                             type="button"
-                            disabled={isTaken || isVerifyingPin}
+                            disabled={isVerifyingPin}
                             onClick={() => {
                               setSelectedFriendName(name);
                               setPinError(null);
                             }}
-                            className={`flex min-h-11 items-center justify-between rounded-xl border px-3 text-xs font-extrabold transition ${
-                              isTaken
-                                ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400 line-through"
-                                : isSelected
-                                  ? "cursor-pointer border-neutral-950 bg-neutral-950 text-white"
-                                  : "cursor-pointer border-neutral-300 bg-neutral-50 text-neutral-900 hover:border-neutral-500 hover:bg-white"
+                            className={`flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-3 text-xs font-extrabold transition ${
+                              isSelected
+                                ? "border-neutral-950 bg-neutral-950 text-white"
+                                : "border-neutral-300 bg-neutral-50 text-neutral-900 hover:border-neutral-500 hover:bg-white"
                             }`}
                           >
                             <span className="truncate">{name}</span>
-                            {isTaken && (
-                              <span className="ml-1 shrink-0 text-[10px] font-bold text-emerald-700 no-underline">
+                            {hasJoined && (
+                              <span
+                                className={`ml-1 shrink-0 text-[10px] font-bold ${
+                                  isSelected
+                                    ? "text-emerald-300"
+                                    : "text-emerald-700"
+                                }`}
+                              >
                                 ✓
                               </span>
                             )}

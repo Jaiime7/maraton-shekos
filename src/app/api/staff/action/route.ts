@@ -140,25 +140,19 @@ export async function POST(request: Request) {
         const alreadyClaimed = existing.some(
           (name) => name.toLowerCase() === claimName.toLowerCase(),
         );
-        if (alreadyClaimed) {
-          return NextResponse.json(
-            {
-              ok: false,
-              error: `${claimName} ya se ha unido al pelotón.`,
-              claimedFriends: existing,
-            },
-            { status: 409 },
-          );
-        }
+        const nextClaimed = alreadyClaimed
+          ? existing
+          : [...existing, claimName];
 
-        const nextClaimed = [...existing, claimName];
-        await serverClient
-          .from("race_state")
-          .update({
-            claimed_friends: nextClaimed,
-            updated_at: nowIso,
-          })
-          .eq("id", RACE_STATE_ROW_ID);
+        if (!alreadyClaimed) {
+          await serverClient
+            .from("race_state")
+            .update({
+              claimed_friends: nextClaimed,
+              updated_at: nowIso,
+            })
+            .eq("id", RACE_STATE_ROW_ID);
+        }
 
         return NextResponse.json({ ok: true, claimedFriends: nextClaimed });
       }
