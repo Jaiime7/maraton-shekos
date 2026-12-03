@@ -226,7 +226,10 @@ export function RunDemoView() {
               </button>
               <button
                 type="button"
-                onClick={() => router.push("/")}
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  router.push("/");
+                }}
                 className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-neutral-100 px-4 text-xs font-bold text-neutral-700 hover:bg-neutral-200"
               >
                 Sí, volver al inicio
