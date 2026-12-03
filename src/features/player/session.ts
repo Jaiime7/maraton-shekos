@@ -89,7 +89,7 @@ export function createPlayerSession(
     return {
       role: "guide",
       dorsalNumber: "#00",
-      displayName: trimmedName || "Guía Km 0",
+      displayName: trimmedName || "Jaime",
     };
   }
 

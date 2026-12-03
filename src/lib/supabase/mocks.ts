@@ -40,14 +40,14 @@ export const MOCK_CHECKPOINTS: Checkpoint[] = [
     id: "cp-1",
     kilometer: 0.0,
     title: "Punto 1 — Salida (Sur del Ángel Caído)",
-    clue: "Punto de salida en el sur del Retiro. Aquí arranca el corazón junto al Guía.",
+    clue: "Punto de salida en el sur del Retiro. Aquí arranca la carrera junto a Jaime.",
     coordinates: { lat: 40.4100, lng: -3.6826 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Guía",
+    friendName: "Jaime",
     rewardOrGameTitle: "Salida oficial de la maratón",
     rewardOrGameDescription:
-      "Entrega de dorsales a Fernando y Karla. ¡Arrancamos el corazón por el Retiro!",
+      "Entrega de dorsales a Fernando y Karla. ¡Arrancamos el recorrido por el Retiro con Jaime!",
   },
   {
     id: "cp-2",
