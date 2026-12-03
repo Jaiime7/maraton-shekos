@@ -1,12 +1,21 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckpointModal, FinisherCard } from "@/features/checkpoints";
+import {
+  CheckpointModal,
+  fetchCheckpointSelfies,
+  FinisherCard,
+} from "@/features/checkpoints";
 import { buildSmoothHeartRoute, HeartMap } from "@/features/map";
 import { MOCK_ROUTE } from "@/lib/supabase";
-import type { Checkpoint, Coordinates, RouteGeometry } from "@/types/marathon";
+import type {
+  Checkpoint,
+  CheckpointSelfie,
+  Coordinates,
+  RouteGeometry,
+} from "@/types/marathon";
 import { useCheckpoints } from "../hooks/useCheckpoints";
 import { usePlayerSession } from "../hooks/usePlayerSession";
 import { useRaceState } from "../hooks/useRaceState";
@@ -30,15 +39,22 @@ export function RunDemoView() {
   const [activeCheckpoint, setActiveCheckpoint] = useState<Checkpoint | null>(
     null,
   );
+  const [selfies, setSelfies] = useState<CheckpointSelfie[]>([]);
   const [showFinisher, setShowFinisher] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    void fetchCheckpointSelfies().then((loaded) => {
+      if (active) setSelfies(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const openCheckpointExperience = useCallback((checkpoint: Checkpoint) => {
-    if (checkpoint.type === "finish") {
-      setShowFinisher(true);
-    } else {
-      setActiveCheckpoint(checkpoint);
-    }
+    setActiveCheckpoint(checkpoint);
   }, []);
 
   const {
@@ -64,14 +80,36 @@ export function RunDemoView() {
       (cp) => !raceState.progress.completedCheckpointIds.includes(cp.id),
     ) ?? null;
 
-  const handleUnlock = useCallback(
+  const handleOpenCheckpoint = useCallback(
     (checkpoint: Checkpoint) => {
       if (!canWrite) return;
-      unlockCheckpoint(checkpoint);
-      openCheckpointExperience(checkpoint);
+      setActiveCheckpoint(checkpoint);
     },
-    [canWrite, unlockCheckpoint, openCheckpointExperience],
+    [canWrite],
   );
+
+  const handleSelfieSaved = useCallback((saved: CheckpointSelfie) => {
+    setSelfies((prev) => {
+      const withoutPrev = prev.filter(
+        (item) => item.checkpointId !== saved.checkpointId,
+      );
+      return [...withoutPrev, saved];
+    });
+  }, []);
+
+  const handleContinueCheckpoint = useCallback(() => {
+    if (!activeCheckpoint) return;
+    const completed = activeCheckpoint;
+    setActiveCheckpoint(null);
+
+    if (canWrite) {
+      unlockCheckpoint(completed);
+    }
+
+    if (completed.type === "finish") {
+      setShowFinisher(true);
+    }
+  }, [activeCheckpoint, canWrite, unlockCheckpoint]);
 
   const handleLocationUpdate = useCallback(
     (coords: Coordinates, distanceToNextMeters: number) => {
@@ -109,7 +147,7 @@ export function RunDemoView() {
           checkpoints={checkpoints}
           route={liveRoute}
           onLocationUpdate={canWrite ? handleLocationUpdate : undefined}
-          onCheckpointReached={canWrite ? handleUnlock : undefined}
+          onCheckpointReached={canWrite ? handleOpenCheckpoint : undefined}
         />
 
         {/* Floating top-left controls (leaves top-right clear for HeartMap telemetry) */}
@@ -172,22 +210,33 @@ export function RunDemoView() {
           progress={raceState.progress}
           nextCheckpoint={nextCheckpoint}
           checkpoints={checkpoints}
-          onManualUnlock={canWrite ? handleUnlock : undefined}
+          onManualUnlock={canWrite ? handleOpenCheckpoint : undefined}
           wakeLockActive={wakeLockActive}
         />
       </div>
 
-      {/* Checkpoint Unlocked Modal (Dev B) */}
+      {/* Checkpoint Unlocked Modal with mandatory selfie (Dev B) */}
       <CheckpointModal
+        key={activeCheckpoint?.id ?? "closed"}
         checkpoint={activeCheckpoint}
-        onContinue={() => setActiveCheckpoint(null)}
+        requireSelfie={canWrite}
+        existingSelfie={
+          activeCheckpoint
+            ? (selfies.find(
+                (item) => item.checkpointId === activeCheckpoint.id,
+              ) ?? null)
+            : null
+        }
+        onSelfieSaved={handleSelfieSaved}
+        onContinue={handleContinueCheckpoint}
       />
 
-      {/* Km 6 Finisher Card (Dev B) */}
+      {/* Finish Card with complete Selfie Album (Dev B) */}
       {showFinisher && (
         <FinisherCard
           progress={raceState.progress}
           checkpoints={checkpoints}
+          selfies={selfies}
           onViewMap={() => setShowFinisher(false)}
         />
       )}

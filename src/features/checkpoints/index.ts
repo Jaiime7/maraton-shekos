@@ -12,3 +12,8 @@ export {
   triggerCheckpointVibration,
   triggerFinishConfetti,
 } from "./feedback";
+export {
+  compressSelfieFile,
+  fetchCheckpointSelfies,
+  uploadCheckpointSelfie,
+} from "./selfie";

@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import type { Checkpoint, RaceProgress } from "@/types/marathon";
+import type {
+  Checkpoint,
+  CheckpointSelfie,
+  RaceProgress,
+} from "@/types/marathon";
 import {
   triggerCheckpointVibration,
   triggerFinishConfetti,
 } from "../feedback";
+import { fetchCheckpointSelfies } from "../selfie";
 
 export interface FinisherCardProps {
   progress: RaceProgress;
   checkpoints: Checkpoint[];
+  selfies?: CheckpointSelfie[];
   onViewMap?: () => void;
 }
 
@@ -38,11 +44,26 @@ function formatTotalDuration(
 export function FinisherCard({
   progress,
   checkpoints,
+  selfies: initialSelfies = [],
   onViewMap,
 }: FinisherCardProps) {
+  const [selfies, setSelfies] = useState<CheckpointSelfie[]>(initialSelfies);
+
   useEffect(() => {
     triggerCheckpointVibration([250, 100, 250, 100, 400]);
-    return triggerFinishConfetti();
+    const stopConfetti = triggerFinishConfetti();
+
+    let active = true;
+    void fetchCheckpointSelfies().then((loaded) => {
+      if (active && loaded.length > 0) {
+        setSelfies(loaded);
+      }
+    });
+
+    return () => {
+      active = false;
+      stopConfetti();
+    };
   }, []);
 
   const peopleCheckpoints = checkpoints.filter(
@@ -61,6 +82,9 @@ export function FinisherCard({
       ? Math.max(...checkpoints.map((cp) => cp.kilometer), 1)
       : 6;
 
+  const mergedSelfies =
+    selfies.length >= initialSelfies.length ? selfies : initialSelfies;
+
   return (
     <div
       role="dialog"
@@ -72,7 +96,7 @@ export function FinisherCard({
         initial={{ opacity: 0, y: 32, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", stiffness: 280, damping: 24 }}
-        className="flex max-h-[92dvh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-3xl border-2 border-rose-500 bg-white p-6 text-center text-neutral-950 shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-3xl border-2 border-rose-500 bg-white p-6 text-center text-neutral-950 shadow-2xl"
       >
         <div className="flex flex-col items-center gap-2">
           <span className="inline-flex items-center rounded-full bg-rose-600 px-4 py-1 text-xs font-extrabold uppercase tracking-widest text-white">
@@ -117,6 +141,61 @@ export function FinisherCard({
               {pelotonPercent}%
             </p>
           </div>
+        </div>
+
+        {/* Selfie Album of the entire snowball run */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 text-left">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-rose-800">
+              Álbum de la Bola de Nieve
+            </p>
+            <span className="font-mono text-xs font-bold text-rose-700">
+              {mergedSelfies.length} fotos
+            </span>
+          </div>
+
+          {mergedSelfies.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {mergedSelfies.map((selfie) => {
+                const cp = checkpoints.find(
+                  (item) => item.id === selfie.checkpointId,
+                );
+                const label =
+                  selfie.friendName ?? cp?.friendName ?? cp?.title ?? "Selfie";
+
+                return (
+                  <figure
+                    key={selfie.checkpointId}
+                    className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={selfie.photoData}
+                      alt={`Selfie con ${label}`}
+                      className="aspect-square w-full object-cover"
+                    />
+                    <figcaption className="flex items-center justify-between gap-1 px-2.5 py-1.5">
+                      <span className="truncate text-xs font-extrabold text-neutral-900">
+                        {label}
+                      </span>
+                      <a
+                        href={selfie.photoData}
+                        download={`selfie-${label.toLowerCase().replace(/\s+/g, "-")}.jpg`}
+                        className="shrink-0 text-[11px] font-bold text-rose-600 underline underline-offset-2"
+                      >
+                        Guardar
+                      </a>
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs font-medium text-neutral-600">
+              Aquí aparecerán todos los selfies guardados en cada punto del
+              recorrido.
+            </p>
+          )}
         </div>
 
         {/* Final group photo callout */}

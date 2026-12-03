@@ -70,6 +70,22 @@ create policy "race_state_update_guide"
   using (id = 'main')
   with check (id = 'main');
 
+-- Selfies captured at each checkpoint (compressed JPEG data URLs, ~100-180 KB each).
+create table if not exists public.checkpoint_selfies (
+  checkpoint_id text primary key,
+  friend_name text,
+  photo_data text not null,
+  taken_at timestamptz not null default now()
+);
+
+alter table public.checkpoint_selfies enable row level security;
+
+drop policy if exists "checkpoint_selfies_select_all" on public.checkpoint_selfies;
+create policy "checkpoint_selfies_select_all"
+  on public.checkpoint_selfies
+  for select
+  using (true);
+
 -- Enable Supabase Realtime for live snowball tracking across all connected phones.
 do $$
 begin

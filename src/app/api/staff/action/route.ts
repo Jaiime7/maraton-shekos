@@ -354,6 +354,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (action === "reset") {
+      await serverClient
+        .from("checkpoint_selfies")
+        .delete()
+        .neq("checkpoint_id", "");
+    }
+
     return NextResponse.json({ ok: true, mode: "supabase", state: nextState });
   }
 

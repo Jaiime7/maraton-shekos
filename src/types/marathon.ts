@@ -53,3 +53,10 @@ export interface RaceState {
   progress: RaceProgress;
   forcedCheckpointEvent?: ForcedCheckpointEvent | null;
 }
+
+export interface CheckpointSelfie {
+  checkpointId: string;
+  friendName?: string;
+  photoData: string; // Compressed JPEG data URL or public image URL
+  takenAt: string; // ISO timestamp
+}
