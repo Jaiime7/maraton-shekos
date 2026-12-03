@@ -19,6 +19,13 @@ const ROLE_LABELS: Record<UserRole, string> = {
   staff: "Staff",
 };
 
+function formatDatePinInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 6);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 export function RoleSelector() {
   const router = useRouter();
   const { session, selectRole, resetSession } = usePlayerSession();
@@ -81,6 +88,10 @@ export function RoleSelector() {
       return;
     }
 
+    const normalizedPin =
+      pendingRole === "couple" ? pin.replace(/\D/g, "") : pin.trim();
+    if (!normalizedPin) return;
+
     setIsVerifyingPin(true);
     setPinError(null);
 
@@ -92,7 +103,7 @@ export function RoleSelector() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          pin: pin.trim(),
+          pin: normalizedPin,
           action,
           claimFriendName:
             pendingRole === "friend" ? selectedFriendName : undefined,
@@ -113,7 +124,7 @@ export function RoleSelector() {
           response.status === 409 && data.error
             ? data.error
             : pendingRole === "couple"
-              ? "PIN incorrecto. Pista: vuestra fecha especial (DDMMAA)."
+              ? "Fecha incorrecta. Pista: **/**/** (DD/MM/AA)."
               : "PIN incorrecto. Solo el equipo tiene acceso a este modo.",
         );
         if (response.status === 409) {
@@ -337,21 +348,38 @@ export function RoleSelector() {
                     className="text-xs font-bold text-neutral-700"
                   >
                     {pendingRole === "couple"
-                      ? "Vuestra fecha secreta (PIN)"
+                      ? "Vuestra fecha especial — **/**/** (DD/MM/AA)"
                       : "Contraseña / PIN del equipo"}
                   </label>
                   <input
                     id="team-pin-input"
-                    type="password"
+                    type={pendingRole === "couple" ? "text" : "password"}
                     inputMode="numeric"
-                    pattern="[0-9]*"
                     autoComplete="one-time-code"
-                    placeholder="••••"
+                    maxLength={pendingRole === "couple" ? 8 : 12}
+                    placeholder={
+                      pendingRole === "couple" ? "**/**/**" : "••••"
+                    }
                     value={pin}
-                    onChange={(event) => setPin(event.target.value)}
+                    onChange={(event) =>
+                      setPin(
+                        pendingRole === "couple"
+                          ? formatDatePinInput(event.target.value)
+                          : event.target.value,
+                      )
+                    }
                     disabled={isVerifyingPin}
-                    className="min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-4 text-center font-mono text-xl tracking-[0.35em] text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
+                    className={`min-h-12 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-4 text-center font-mono text-xl text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none ${
+                      pendingRole === "couple"
+                        ? "tracking-[0.2em]"
+                        : "tracking-[0.35em]"
+                    }`}
                   />
+                  {pendingRole === "couple" && (
+                    <p className="text-center text-[11px] font-semibold text-neutral-500">
+                      Formato: día / mes / año (DD/MM/AA)
+                    </p>
+                  )}
                 </div>
 
                 {pinError && (
