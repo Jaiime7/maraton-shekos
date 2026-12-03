@@ -12,6 +12,7 @@ interface HeartRouteOverlayProps {
   checkpoints: Checkpoint[];
   completedCheckpointIds: string[];
   nextCheckpointId: string | null;
+  highlightedCheckpointId?: string | null;
   currentLocation: Coordinates | null;
   raceStatus: RaceStatus;
   recenterTrigger: number;
@@ -32,6 +33,7 @@ export function HeartRouteOverlay({
   checkpoints,
   completedCheckpointIds,
   nextCheckpointId,
+  highlightedCheckpointId = null,
   currentLocation,
   raceStatus,
   recenterTrigger,
@@ -49,6 +51,7 @@ export function HeartRouteOverlay({
   const snowballMarkerRef = useRef<google.maps.Marker | null>(null);
   const checkpointMarkersRef = useRef<google.maps.Marker[]>([]);
   const nextPulseCircleRef = useRef<google.maps.Circle | null>(null);
+  const personalHaloCircleRef = useRef<google.maps.Circle | null>(null);
   const hasFittedInitialRef = useRef(false);
 
   const onMapClickRef = useRef(onMapClick);
@@ -216,40 +219,73 @@ export function HeartRouteOverlay({
     for (const cp of checkpoints) {
       const isCompleted = completedSet.has(cp.id);
       const isNext = cp.id === nextCheckpointId;
+      const isPersonal = cp.id === highlightedCheckpointId;
       const isFinish = cp.type === "finish";
 
-      const fillColor = isCompleted
-        ? HEART_COLORS.checkpointCompleted
-        : isNext
-          ? HEART_COLORS.checkpointNext
-          : isFinish
-            ? HEART_COLORS.finishPin
-            : HEART_COLORS.checkpointPending;
+      const fillColor = isPersonal
+        ? "#2563eb"
+        : isCompleted
+          ? HEART_COLORS.checkpointCompleted
+          : isNext
+            ? HEART_COLORS.checkpointNext
+            : isFinish
+              ? HEART_COLORS.finishPin
+              : HEART_COLORS.checkpointPending;
 
       const marker = new google.maps.Marker({
         map,
         position: cp.coordinates,
-        title: cp.title,
-        zIndex: isNext ? 20 : isFinish ? 15 : 10,
+        title: isPersonal ? `Tu punto: ${cp.title}` : cp.title,
+        zIndex: isPersonal ? 28 : isNext ? 20 : isFinish ? 15 : 10,
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
-          scale: isNext ? 10 : isFinish ? 9 : 7,
+          scale: isPersonal ? 13 : isNext ? 10 : isFinish ? 9 : 7,
           fillColor,
           fillOpacity: 1,
           strokeColor: "#ffffff",
-          strokeWeight: isNext ? 3 : 2,
+          strokeWeight: isPersonal ? 3.5 : isNext ? 3 : 2,
         },
-        label: isNext
+        label: isPersonal
           ? {
-              text: `${cp.kilometer}`,
+              text: "TÚ",
               color: "#ffffff",
-              fontSize: "10px",
-              fontWeight: "700",
+              fontSize: "9px",
+              fontWeight: "800",
             }
-          : undefined,
+          : isNext
+            ? {
+                text: `${cp.kilometer}`,
+                color: "#ffffff",
+                fontSize: "10px",
+                fontWeight: "700",
+              }
+            : undefined,
       });
 
       checkpointMarkersRef.current.push(marker);
+    }
+
+    // Highlight halo around the logged-in peloton friend's exact waiting spot
+    if (personalHaloCircleRef.current) {
+      personalHaloCircleRef.current.setMap(null);
+      personalHaloCircleRef.current = null;
+    }
+    const personalCp = highlightedCheckpointId
+      ? (checkpoints.find((cp) => cp.id === highlightedCheckpointId) ?? null)
+      : null;
+    if (personalCp) {
+      personalHaloCircleRef.current = new mapsLib.Circle({
+        map,
+        center: personalCp.coordinates,
+        radius: 48,
+        fillColor: "#2563eb",
+        fillOpacity: 0.2,
+        strokeColor: "#2563eb",
+        strokeOpacity: 0.9,
+        strokeWeight: 2.5,
+        clickable: false,
+        zIndex: 6,
+      });
     }
 
     // Static geofence ring around the next checkpoint (zero main-thread timer thrash)
@@ -259,7 +295,7 @@ export function HeartRouteOverlay({
       nextPulseCircleRef.current = null;
     }
 
-    if (nextCp) {
+    if (nextCp && nextCp.id !== highlightedCheckpointId) {
       const baseRadius = nextCp.radiusMeters > 0 ? nextCp.radiusMeters : 30;
       nextPulseCircleRef.current = new mapsLib.Circle({
         map,
@@ -282,8 +318,18 @@ export function HeartRouteOverlay({
       checkpointMarkersRef.current = [];
       nextPulseCircleRef.current?.setMap(null);
       nextPulseCircleRef.current = null;
+      personalHaloCircleRef.current?.setMap(null);
+      personalHaloCircleRef.current = null;
     };
-  }, [map, mapsLib, markerLib, checkpoints, completedKey, nextCheckpointId]);
+  }, [
+    map,
+    mapsLib,
+    markerLib,
+    checkpoints,
+    completedKey,
+    nextCheckpointId,
+    highlightedCheckpointId,
+  ]);
 
   // 7. Render live snowball pin
   useEffect(() => {

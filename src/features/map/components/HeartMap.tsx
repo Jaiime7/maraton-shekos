@@ -37,6 +37,8 @@ export interface HeartMapProps {
   /** Optional Staff map-picking mode: enables clicking on the map to return coordinates. */
   mapClickEnabled?: boolean;
   onMapClick?: (coords: Coordinates) => void;
+  /** Optional checkpoint ID to highlight as the current user's personal waiting spot. */
+  highlightedCheckpointId?: string | null;
 }
 
 const TOTAL_HEART_KM = 6;
@@ -50,6 +52,7 @@ export function HeartMap({
   onCheckpointReached,
   mapClickEnabled = false,
   onMapClick,
+  highlightedCheckpointId = null,
 }: HeartMapProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? "";
   const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || undefined;
@@ -345,6 +348,7 @@ export function HeartMap({
                 checkpoints={visibleCheckpoints}
                 completedCheckpointIds={raceState.progress.completedCheckpointIds}
                 nextCheckpointId={nextCheckpoint?.id ?? null}
+                highlightedCheckpointId={highlightedCheckpointId}
                 currentLocation={activeLocation}
                 raceStatus={raceState.status}
                 recenterTrigger={recenterTrigger}

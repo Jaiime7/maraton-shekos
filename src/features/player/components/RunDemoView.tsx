@@ -80,6 +80,17 @@ export function RunDemoView() {
       (cp) => !raceState.progress.completedCheckpointIds.includes(cp.id),
     ) ?? null;
 
+  const personalCheckpointId = useMemo(() => {
+    if (session?.role !== "friend") return null;
+    const match = checkpoints.find(
+      (cp) =>
+        cp.friendName &&
+        cp.friendName.toLowerCase() ===
+          session.displayName.trim().toLowerCase(),
+    );
+    return match?.id ?? null;
+  }, [checkpoints, session]);
+
   const handleOpenCheckpoint = useCallback(
     (checkpoint: Checkpoint) => {
       if (!canWrite) return;
@@ -146,6 +157,7 @@ export function RunDemoView() {
           raceState={raceState}
           checkpoints={checkpoints}
           route={liveRoute}
+          highlightedCheckpointId={personalCheckpointId}
           onLocationUpdate={canWrite ? handleLocationUpdate : undefined}
           onCheckpointReached={canWrite ? handleOpenCheckpoint : undefined}
         />
