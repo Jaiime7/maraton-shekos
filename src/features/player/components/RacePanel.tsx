@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { triggerCheckpointVibration } from "@/features/checkpoints";
 import {
   buildGoogleMapsPointUrl,
   buildGoogleMapsWalkingRouteUrl,
@@ -114,6 +115,24 @@ export function RacePanel({
   const myPointMapsUrl = myCheckpoint
     ? buildGoogleMapsPointUrl(myCheckpoint.coordinates)
     : null;
+
+  const isApproachingMyPoint = Boolean(
+    isFriend &&
+      myCheckpoint &&
+      !myCheckpointCompleted &&
+      distanceToMyPointMeters !== null &&
+      distanceToMyPointMeters <= 150,
+  );
+
+  const hasAlertedApproachRef = useRef(false);
+  useEffect(() => {
+    if (isApproachingMyPoint && !hasAlertedApproachRef.current) {
+      hasAlertedApproachRef.current = true;
+      triggerCheckpointVibration([250, 120, 250, 120, 250]);
+    } else if (!isApproachingMyPoint) {
+      hasAlertedApproachRef.current = false;
+    }
+  }, [isApproachingMyPoint]);
   const completedCount = progress.completedCheckpointIds.length;
   const totalCheckpoints = checkpoints.length;
   const totalDistanceKm =
@@ -253,7 +272,26 @@ export function RacePanel({
 
       {/* Personal waiting spot card for each Pelotón friend */}
       {isFriend && myCheckpoint && (
-        <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-neutral-900 bg-neutral-50 p-3.5">
+        <div
+          className={`flex flex-col gap-2.5 rounded-2xl border-2 p-3.5 transition ${
+            isApproachingMyPoint
+              ? "border-rose-600 bg-rose-50 shadow-md shadow-rose-500/20"
+              : "border-neutral-900 bg-neutral-50"
+          }`}
+        >
+          {isApproachingMyPoint && distanceToMyPointMeters !== null && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-xl bg-rose-600 px-3.5 py-2.5 text-white shadow-sm"
+            >
+              <span className="text-xs font-extrabold uppercase tracking-wide">
+                🚨 ¡Vienen a {Math.round(distanceToMyPointMeters)} m! Prepárate
+                para salir
+              </span>
+              <span className="h-2.5 w-2.5 shrink-0 animate-ping rounded-full bg-white" />
+            </div>
+          )}
+
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-700">

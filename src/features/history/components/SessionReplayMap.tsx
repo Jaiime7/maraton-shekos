@@ -177,6 +177,8 @@ export interface SessionReplayMapProps {
   onSelectSelfie: (selfie: CheckpointSelfie, label: string) => void;
   onExportVideo: () => void;
   exportingPercent: number | null;
+  onExportPoster: () => void;
+  isExportingPoster: boolean;
 }
 
 export function SessionReplayMap({
@@ -184,6 +186,8 @@ export function SessionReplayMap({
   onSelectSelfie,
   onExportVideo,
   exportingPercent,
+  onExportPoster,
+  isExportingPoster,
 }: SessionReplayMapProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? "";
   const [progress, setProgress] = useState(1);
@@ -295,16 +299,29 @@ export function SessionReplayMap({
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={exportingPercent !== null}
-          onClick={onExportVideo}
-          className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {exportingPercent !== null
-            ? `Generando vídeo del recorrido… ${exportingPercent}%`
-            : "🎬 Descargar vídeo animado del recorrido (.webm)"}
-        </button>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={isExportingPoster}
+            onClick={onExportPoster}
+            className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isExportingPoster
+              ? "Generando póster…"
+              : "📸 Descargar póster Stories (9:16 PNG)"}
+          </button>
+
+          <button
+            type="button"
+            disabled={exportingPercent !== null}
+            onClick={onExportVideo}
+            className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exportingPercent !== null
+              ? `Generando vídeo… ${exportingPercent}%`
+              : "🎬 Descargar vídeo animado (.webm)"}
+          </button>
+        </div>
       </div>
     </section>
   );

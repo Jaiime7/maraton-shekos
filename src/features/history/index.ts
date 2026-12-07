@@ -4,4 +4,5 @@ export {
   SessionReplayMap,
   type SessionReplayMapProps,
 } from "./components/SessionReplayMap";
+export { exportSessionPosterPng } from "./posterExporter";
 export { exportSessionReplayVideo } from "./videoExporter";

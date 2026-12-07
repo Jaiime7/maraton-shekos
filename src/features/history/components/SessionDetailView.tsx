@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { CheckpointSelfie, SavedRaceSession } from "@/types/marathon";
+import { exportSessionPosterPng } from "../posterExporter";
 import { exportSessionReplayVideo } from "../videoExporter";
 import { SessionReplayMap } from "./SessionReplayMap";
 
@@ -43,6 +44,7 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
     label: string;
   } | null>(null);
   const [exportingPercent, setExportingPercent] = useState<number | null>(null);
+  const [isExportingPoster, setIsExportingPoster] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,6 +81,17 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
       setExportingPercent(pct),
     );
     setExportingPercent(null);
+    if (!result.ok && result.error) {
+      setExportError(result.error);
+    }
+  };
+
+  const handleExportPoster = async () => {
+    if (!session) return;
+    setExportError(null);
+    setIsExportingPoster(true);
+    const result = await exportSessionPosterPng(session);
+    setIsExportingPoster(false);
     if (!result.ok && result.error) {
       setExportError(result.error);
     }
@@ -171,12 +184,14 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
           </p>
         )}
 
-        {/* Map with photo pins + Replay + Video download */}
+        {/* Map with photo pins + Replay + Video & Poster download */}
         <SessionReplayMap
           session={session}
           onSelectSelfie={(selfie, label) => setLightbox({ selfie, label })}
           onExportVideo={handleExportVideo}
           exportingPercent={exportingPercent}
+          onExportPoster={handleExportPoster}
+          isExportingPoster={isExportingPoster}
         />
 
         {/* Splits / Checkpoint Timings */}
