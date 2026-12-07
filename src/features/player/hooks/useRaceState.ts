@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  appendRaceEventLog,
+  appendTrackPoint,
   applyCheckpointUnlock,
   canEmitGuideUpdates,
   fetchRaceState,
@@ -106,6 +108,7 @@ export function useRaceState({
         },
       };
       void publishRaceState(role, next);
+      void appendRaceEventLog(role, "race_started", "Carrera iniciada en vivo");
       return next;
     });
   }, [canWrite, role]);
@@ -119,6 +122,19 @@ export function useRaceState({
         const next = applyCheckpointUnlock(prev, checkpoint, checkpoints, nowIso);
         if (next !== prev) {
           void publishRaceState(role, next);
+          void appendRaceEventLog(
+            role,
+            checkpoint.type === "finish"
+              ? "race_finished"
+              : "checkpoint_unlocked",
+            checkpoint.type === "finish"
+              ? `Meta alcanzada: ${checkpoint.title} (${checkpoint.friendName ?? "Meta"})`
+              : `Checkpoint desbloqueado: ${checkpoint.title} (${checkpoint.friendName ?? ""})`,
+            {
+              checkpointId: checkpoint.id,
+              meta: { kilometer: checkpoint.kilometer },
+            },
+          );
         }
         return next;
       });
@@ -141,19 +157,23 @@ export function useRaceState({
       lastLocationPublishMsRef.current = nowMs;
 
       const nowIso = new Date().toISOString();
-      setRaceState((prev) => ({
-        ...prev,
-        progress: {
-          ...prev.progress,
-          currentLocation: coords,
-          distanceToNextMeters,
-          currentKilometer:
-            typeof currentKilometer === "number"
-              ? currentKilometer
-              : prev.progress.currentKilometer,
-          updatedAt: nowIso,
-        },
-      }));
+      let resolvedKm = currentKilometer ?? 0;
+      setRaceState((prev) => {
+        resolvedKm =
+          typeof currentKilometer === "number"
+            ? currentKilometer
+            : prev.progress.currentKilometer;
+        return {
+          ...prev,
+          progress: {
+            ...prev.progress,
+            currentLocation: coords,
+            distanceToNextMeters,
+            currentKilometer: resolvedKm,
+            updatedAt: nowIso,
+          },
+        };
+      });
 
       void publishGuideLocation(
         role,
@@ -161,6 +181,12 @@ export function useRaceState({
         distanceToNextMeters,
         currentKilometer,
       );
+      void appendTrackPoint(role, {
+        lat: coords.lat,
+        lng: coords.lng,
+        timestamp: nowIso,
+        kilometer: resolvedKm,
+      });
     },
     [canWrite, role],
   );

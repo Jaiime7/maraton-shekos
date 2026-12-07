@@ -210,6 +210,12 @@ export function FinisherCard({
         </div>
 
         <div className="flex flex-col gap-2.5">
+          <Link
+            href="/history"
+            className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-neutral-950 px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-neutral-800"
+          >
+            🎬 Ver replay en vídeo, fotos en mapa y logs
+          </Link>
           {onViewMap && (
             <button
               type="button"

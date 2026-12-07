@@ -15,12 +15,18 @@ create table if not exists public.race_state (
   forced_checkpoint_id text,
   forced_checkpoint_triggered_at timestamptz,
   claimed_friends text[] not null default '{}',
+  track_points jsonb not null default '[]'::jsonb,
+  event_logs jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 
--- Safe migration for existing databases:
+-- Safe migrations for existing databases:
 alter table public.race_state
   add column if not exists claimed_friends text[] not null default '{}';
+alter table public.race_state
+  add column if not exists track_points jsonb not null default '[]'::jsonb;
+alter table public.race_state
+  add column if not exists event_logs jsonb not null default '[]'::jsonb;
 
 -- Optional table to store real checkpoints without leaking surprises in public Git.
 create table if not exists public.checkpoints (
@@ -83,6 +89,29 @@ alter table public.checkpoint_selfies enable row level security;
 drop policy if exists "checkpoint_selfies_select_all" on public.checkpoint_selfies;
 create policy "checkpoint_selfies_select_all"
   on public.checkpoint_selfies
+  for select
+  using (true);
+
+-- Archived full race sessions (track points, checkpoints, selfies, timings, and logs).
+create table if not exists public.race_sessions (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  started_at timestamptz,
+  finished_at timestamptz,
+  total_duration_seconds integer not null default 0,
+  total_distance_km double precision not null default 0,
+  checkpoints jsonb not null default '[]'::jsonb,
+  track_points jsonb not null default '[]'::jsonb,
+  event_logs jsonb not null default '[]'::jsonb,
+  selfies jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.race_sessions enable row level security;
+
+drop policy if exists "race_sessions_select_all" on public.race_sessions;
+create policy "race_sessions_select_all"
+  on public.race_sessions
   for select
   using (true);
 

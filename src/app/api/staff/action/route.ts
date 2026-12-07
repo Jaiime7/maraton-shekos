@@ -333,7 +333,12 @@ export async function POST(request: Request) {
   if (serverClient) {
     const rowPatch =
       action === "reset"
-        ? { ...mapRaceStateToRowPatch(nextState), claimed_friends: [] }
+        ? {
+            ...mapRaceStateToRowPatch(nextState),
+            claimed_friends: [],
+            track_points: [],
+            event_logs: [],
+          }
         : mapRaceStateToRowPatch(nextState);
 
     const { error } = await serverClient

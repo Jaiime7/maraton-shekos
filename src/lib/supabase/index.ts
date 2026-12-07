@@ -6,6 +6,8 @@ export {
   MOCK_ROUTE,
 } from "./mocks";
 export {
+  appendRaceEventLog,
+  appendTrackPoint,
   applyCheckpointUnlock,
   canEmitGuideUpdates,
   fetchCheckpoints,

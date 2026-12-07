@@ -119,6 +119,13 @@ export function RunDemoView() {
 
     if (completed.type === "finish") {
       setShowFinisher(true);
+      if (canWrite) {
+        void fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ autoSaveOnFinish: true }),
+        }).catch(() => {});
+      }
     }
   }, [activeCheckpoint, canWrite, unlockCheckpoint]);
 

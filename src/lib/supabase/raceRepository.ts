@@ -2,8 +2,11 @@ import type {
   Checkpoint,
   CheckpointType,
   Coordinates,
+  RaceEventLog,
+  RaceEventLogType,
   RaceState,
   RaceStatus,
+  TrackPoint,
   UserRole,
 } from "@/types/marathon";
 import { getSupabaseBrowserClient } from "./client";
@@ -82,6 +85,8 @@ export interface RaceStateRow {
   forced_checkpoint_id: string | null;
   forced_checkpoint_triggered_at: string | null;
   claimed_friends?: string[] | null;
+  track_points?: TrackPoint[] | null;
+  event_logs?: RaceEventLog[] | null;
   updated_at: string;
 }
 
@@ -375,4 +380,74 @@ export function subscribeToClaimedFriends(
   return () => {
     void client.removeChannel(channel);
   };
+}
+
+const MAX_STORED_TRACK_POINTS = 2000;
+const MAX_STORED_LOGS = 500;
+
+/**
+ * Appends a live GPS TrackPoint to race_state.track_points (best-effort,
+ * never blocks the UI if the column hasn't been migrated yet).
+ */
+export async function appendTrackPoint(
+  role: UserRole | null | undefined,
+  point: TrackPoint,
+): Promise<void> {
+  if (!canEmitGuideUpdates(role)) return;
+  const client = getSupabaseBrowserClient();
+  if (!client) return;
+
+  const { data } = await client
+    .from("race_state")
+    .select("track_points")
+    .eq("id", RACE_STATE_ROW_ID)
+    .maybeSingle<{ track_points?: TrackPoint[] | null }>();
+
+  const existing = Array.isArray(data?.track_points) ? data.track_points : [];
+  const next = [...existing, point].slice(-MAX_STORED_TRACK_POINTS);
+
+  await client
+    .from("race_state")
+    .update({ track_points: next })
+    .eq("id", RACE_STATE_ROW_ID);
+}
+
+/**
+ * Appends a structured RaceEventLog to race_state.event_logs for post-race replay & audit.
+ */
+export async function appendRaceEventLog(
+  role: UserRole | null | undefined,
+  type: RaceEventLogType,
+  message: string,
+  extra?: {
+    checkpointId?: string;
+    meta?: Record<string, string | number | null>;
+  },
+): Promise<void> {
+  if (!canEmitGuideUpdates(role) && role !== "staff") return;
+  const client = getSupabaseBrowserClient();
+  if (!client) return;
+
+  const { data } = await client
+    .from("race_state")
+    .select("event_logs")
+    .eq("id", RACE_STATE_ROW_ID)
+    .maybeSingle<{ event_logs?: RaceEventLog[] | null }>();
+
+  const existing = Array.isArray(data?.event_logs) ? data.event_logs : [];
+  const entry: RaceEventLog = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    timestamp: new Date().toISOString(),
+    type,
+    actorRole: role ?? undefined,
+    checkpointId: extra?.checkpointId,
+    message,
+    meta: extra?.meta,
+  };
+  const next = [...existing, entry].slice(-MAX_STORED_LOGS);
+
+  await client
+    .from("race_state")
+    .update({ event_logs: next })
+    .eq("id", RACE_STATE_ROW_ID);
 }

@@ -60,3 +60,51 @@ export interface CheckpointSelfie {
   photoData: string; // Compressed JPEG data URL or public image URL
   takenAt: string; // ISO timestamp
 }
+
+export interface TrackPoint {
+  lat: number;
+  lng: number;
+  timestamp: string; // ISO timestamp
+  kilometer: number;
+}
+
+export type RaceEventLogType =
+  | "race_started"
+  | "race_paused"
+  | "race_resumed"
+  | "race_finished"
+  | "checkpoint_unlocked"
+  | "checkpoint_forced"
+  | "selfie_saved"
+  | "location_update";
+
+export interface RaceEventLog {
+  id: string;
+  timestamp: string; // ISO timestamp
+  type: RaceEventLogType;
+  actorRole?: UserRole;
+  checkpointId?: string;
+  message: string;
+  meta?: Record<string, string | number | null>;
+}
+
+export interface SavedRaceSessionSummary {
+  id: string;
+  name: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  totalDurationSeconds: number;
+  totalDistanceKm: number;
+  checkpointCount: number;
+  selfieCount: number;
+  trackPointCount: number;
+  logCount: number;
+  createdAt: string;
+}
+
+export interface SavedRaceSession extends SavedRaceSessionSummary {
+  checkpoints: Checkpoint[];
+  trackPoints: TrackPoint[];
+  eventLogs: RaceEventLog[];
+  selfies: CheckpointSelfie[];
+}
