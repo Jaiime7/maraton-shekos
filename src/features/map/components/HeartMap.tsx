@@ -289,7 +289,7 @@ export function HeartMap({
                 ? `GPS ±${accuracyMeters}m`
                 : isCouple
                   ? "GPS Novios"
-                  : "GPS Guía"
+                  : "GPS Jaime7"
             : "En vivo · Solo lectura"}
         </div>
 
