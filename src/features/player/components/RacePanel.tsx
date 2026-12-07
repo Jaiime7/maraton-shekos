@@ -156,8 +156,15 @@ export function RacePanel({
   return (
     <section
       aria-label="Panel de carrera"
-      className="flex flex-col gap-3.5 rounded-t-3xl border-t-2 border-neutral-200 bg-white px-4 pt-4 pb-5 text-neutral-950 shadow-[0_-8px_24px_rgba(0,0,0,0.08)]"
+      className="flex flex-col gap-3.5 rounded-t-3xl border-t-4 border-[#2ca6a4] bg-[#fbfaf6] px-4 pt-4 pb-5 text-zinc-900 shadow-[0_-8px_24px_rgba(0,0,0,0.1)]"
     >
+      {/* Bib brand strip */}
+      <div className="flex items-center justify-between border-b border-[#2ca6a4]/30 pb-2 text-[11px] font-extrabold uppercase tracking-widest">
+        <span className="italic text-[#2ca6a4]">SHEKOS RACE</span>
+        <span className="font-serif tracking-[0.16em] text-zinc-700">
+          FER Y KARLA · 07 DIC
+        </span>
+      </div>
       {/* Header: Dorsal + Role + Wake Lock indicator */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">

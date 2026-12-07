@@ -1,9 +1,5 @@
 import type { SavedRaceSession } from "@/types/marathon";
-import {
-  drawRomanticSparkles,
-  generateParametricHeart,
-  sampleHeartPointAtRatio,
-} from "./heartArt";
+import { generateParametricHeart, sampleHeartPointAtRatio } from "./heartArt";
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -45,10 +41,26 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function drawCheckeredStrip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cols: number,
+  rows: number,
+  cell: number,
+) {
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? "#18181b" : "#f6f4ee";
+      ctx.fillRect(x + c * cell, y + r * cell, cell, cell);
+    }
+  }
+}
+
 /**
- * Generates a downloadable vertical 4:5 (.webm) keepsake video with a lush,
- * symmetrical neon heart drawing itself step-by-step, twinkling bokeh,
- * live timer, moving snowball, and tilted Polaroid selfie popups.
+ * Generates a downloadable vertical 4:5 (.webm) SHEKOS RACE keepsake video
+ * styled after the physical cream/teal/charcoal bib with the symmetrical heart
+ * drawing itself step-by-step, live timer, and Polaroid selfie popups.
  */
 export async function exportSessionReplayVideo(
   session: SavedRaceSession,
@@ -64,7 +76,6 @@ export async function exportSessionReplayVideo(
     };
   }
 
-  // Preload selfie images
   const selfieMap = new Map<
     string,
     { img: HTMLImageElement; label: string }
@@ -73,9 +84,10 @@ export async function exportSessionReplayVideo(
     const img = await loadImage(selfie.photoData);
     if (img) {
       const cp = session.checkpoints.find((c) => c.id === selfie.checkpointId);
+      const rawLabel = selfie.friendName ?? cp?.friendName ?? "Equipo";
       selfieMap.set(selfie.checkpointId, {
         img,
-        label: selfie.friendName ?? cp?.friendName ?? cp?.title ?? "Selfie",
+        label: rawLabel === "Guía" || rawLabel === "Guia" ? "Jaime" : rawLabel,
       });
     }
   }
@@ -92,7 +104,7 @@ export async function exportSessionReplayVideo(
 
   const heartCx = width / 2;
   const heartCy = 445;
-  const heartPoints = generateParametricHeart(heartCx, heartCy, 15.2, 240);
+  const heartPoints = generateParametricHeart(heartCx, heartCy, 14.8, 240);
 
   const mimeCandidates = [
     "video/webm;codecs=vp9",
@@ -121,58 +133,48 @@ export async function exportSessionReplayVideo(
 
   recorder.start();
 
-  const totalFrames = 300; // 10s @ 30fps (8s animation + 2s finale hold)
+  const totalFrames = 300;
   const animFrames = 240;
 
   for (let frame = 0; frame <= totalFrames; frame++) {
     const progress = Math.min(1, frame / animFrames);
-    const phase = frame / 30;
     onProgress?.(Math.round((frame / totalFrames) * 100));
 
-    // Romantic velvet background
-    const bg = ctx.createLinearGradient(0, 0, width, height);
-    bg.addColorStop(0, "#0b0714");
-    bg.addColorStop(0.5, "#1f0d24");
-    bg.addColorStop(1, "#0d1224");
-    ctx.fillStyle = bg;
+    // Cream paper bib background
+    ctx.fillStyle = "#f6f4ee";
     ctx.fillRect(0, 0, width, height);
 
-    drawRomanticSparkles(ctx, width, height, phase);
+    ctx.strokeStyle = "#18181b";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(18, 18, width - 36, height - 36);
 
-    // Pulsing ambient rose glow behind heart
-    const pulse = 1 + 0.06 * Math.sin(phase * 4);
-    const glow = ctx.createRadialGradient(
-      heartCx,
-      heartCy,
-      20,
-      heartCx,
-      heartCy,
-      320 * pulse,
-    );
-    glow.addColorStop(0, `rgba(244, 63, 94, ${0.18 + progress * 0.22})`);
-    glow.addColorStop(1, "rgba(244, 63, 94, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 120, width, 640);
+    ctx.strokeStyle = "#2ca6a4";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(32, 32, width - 64, height - 64);
 
     // Header
+    ctx.fillStyle = "#18181b";
+    ctx.font = "800 22px Georgia, serif";
+    ctx.textAlign = "left";
+    ctx.fillText("07 DIC", 54, 88);
+
     ctx.textAlign = "center";
-    ctx.fillStyle = "#fda4af";
-    ctx.font = "700 17px system-ui, sans-serif";
-    ctx.fillText("MARATÓN SORPRESA · PARQUE DEL RETIRO", width / 2, 54);
+    ctx.fillStyle = "#2ca6a4";
+    ctx.font = "italic 900 52px system-ui, sans-serif";
+    ctx.fillText("SHEKOS RACE", width / 2 + 28, 96);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 38px system-ui, sans-serif";
-    ctx.fillText("Fernando & Karla", width / 2, 102);
-
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "600 16px system-ui, sans-serif";
-    ctx.fillText(session.name, width / 2, 134);
+    ctx.strokeStyle = "#2ca6a4";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(50, 120);
+    ctx.lineTo(width - 50, 120);
+    ctx.stroke();
 
     // Subtle dashed guide heart
     ctx.save();
     ctx.beginPath();
     ctx.setLineDash([7, 9]);
-    ctx.strokeStyle = "rgba(253, 164, 175, 0.2)";
+    ctx.strokeStyle = "rgba(44, 166, 164, 0.35)";
     ctx.lineWidth = 3.5;
     heartPoints.forEach((p, idx) => {
       if (idx === 0) ctx.moveTo(p.x, p.y);
@@ -181,7 +183,6 @@ export async function exportSessionReplayVideo(
     ctx.stroke();
     ctx.restore();
 
-    // Soft rose fill when heart closes
     if (progress >= 0.99) {
       ctx.save();
       ctx.beginPath();
@@ -190,12 +191,12 @@ export async function exportSessionReplayVideo(
         else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = "rgba(244, 63, 94, 0.14)";
+      ctx.fillStyle = "rgba(225, 29, 72, 0.1)";
       ctx.fill();
       ctx.restore();
     }
 
-    // Animated glowing heart stroke
+    // Animated crimson heart stroke
     const activeCount = Math.max(
       1,
       Math.floor(progress * (heartPoints.length - 1)),
@@ -209,26 +210,16 @@ export async function exportSessionReplayVideo(
     }
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-
-    ctx.strokeStyle = "rgba(244, 63, 94, 0.36)";
-    ctx.lineWidth = 22;
+    ctx.strokeStyle = "rgba(225, 29, 72, 0.28)";
+    ctx.lineWidth = 20;
     ctx.stroke();
 
-    const strokeGrad = ctx.createLinearGradient(
-      heartCx - 240,
-      heartCy - 200,
-      heartCx + 240,
-      heartCy + 200,
-    );
-    strokeGrad.addColorStop(0, "#fda4af");
-    strokeGrad.addColorStop(0.5, "#f43f5e");
-    strokeGrad.addColorStop(1, "#fb7185");
-    ctx.strokeStyle = strokeGrad;
+    ctx.strokeStyle = "#e11d48";
     ctx.lineWidth = 8;
     ctx.stroke();
     ctx.restore();
 
-    // Checkpoint dots, friend names, & active selfie popup
+    // Checkpoints & friend names
     let latestSelfie: { img: HTMLImageElement; label: string } | null = null;
     const totalCp = session.checkpoints.length;
     session.checkpoints.forEach((cp, idx) => {
@@ -243,19 +234,24 @@ export async function exportSessionReplayVideo(
 
       ctx.beginPath();
       ctx.arc(point.x, point.y, reached ? 8.5 : 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = reached ? "#10b981" : "#475569";
+      ctx.fillStyle = reached ? "#2ca6a4" : "#a1a1aa";
       ctx.fill();
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#ffffff";
       ctx.stroke();
 
-      if (reached && idx < totalCp - 1 && cp.friendName) {
+      const rawName =
+        cp.friendName === "Guía" || cp.friendName === "Guia"
+          ? "Jaime"
+          : cp.friendName;
+
+      if (reached && idx < totalCp - 1 && rawName) {
         ctx.save();
-        ctx.font = "700 13px system-ui, sans-serif";
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.font = "800 13px system-ui, sans-serif";
+        ctx.fillStyle = "#18181b";
         ctx.textAlign =
           Math.abs(nx) < 0.25 ? "center" : nx > 0 ? "left" : "right";
-        ctx.fillText(cp.friendName, point.x + nx * 24, point.y + ny * 24 + 4);
+        ctx.fillText(rawName, point.x + nx * 24, point.y + ny * 24 + 4);
         ctx.restore();
       }
 
@@ -264,42 +260,45 @@ export async function exportSessionReplayVideo(
       }
     });
 
-    // Moving snowball pin
+    // Moving runner pin
     const currentPt = heartPoints[activeCount];
     ctx.beginPath();
-    ctx.arc(currentPt.x, currentPt.y, 13, 0, Math.PI * 2);
-    ctx.fillStyle = "#e11d48";
+    ctx.arc(currentPt.x, currentPt.y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#18181b";
     ctx.fill();
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#ffffff";
     ctx.stroke();
 
-    // Tilted Polaroid card for latest reached selfie
+    // Tilted Polaroid selfie popup
     if (latestSelfie) {
-      const cardW = 186;
-      const cardH = 222;
-      const cardX = width - cardW - 28;
-      const cardY = height - cardH - 128;
+      const cardW = 176;
+      const cardH = 212;
+      const cardX = width - cardW - 44;
+      const cardY = height - cardH - 146;
 
       ctx.save();
       ctx.translate(cardX + cardW / 2, cardY + cardH / 2);
-      ctx.rotate(0.035);
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
-      ctx.shadowBlur = 20;
-      drawRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 14);
+      ctx.rotate(0.03);
+      ctx.shadowColor = "rgba(24,24,27,0.22)";
+      ctx.shadowBlur = 14;
+      drawRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 12);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
       ctx.shadowBlur = 0;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#18181b";
+      ctx.stroke();
 
       const s = latestSelfie as { img: HTMLImageElement; label: string };
       ctx.save();
       drawRoundedRect(
         ctx,
-        -cardW / 2 + 9,
-        -cardH / 2 + 9,
-        cardW - 18,
-        cardW - 18,
-        8,
+        -cardW / 2 + 8,
+        -cardH / 2 + 8,
+        cardW - 16,
+        cardW - 16,
+        6,
       );
       ctx.clip();
       const side = Math.min(s.img.width, s.img.height);
@@ -309,26 +308,27 @@ export async function exportSessionReplayVideo(
         (s.img.height - side) / 2,
         side,
         side,
-        -cardW / 2 + 9,
-        -cardH / 2 + 9,
-        cardW - 18,
-        cardW - 18,
+        -cardW / 2 + 8,
+        -cardH / 2 + 8,
+        cardW - 16,
+        cardW - 16,
       );
       ctx.restore();
 
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "800 15px system-ui, sans-serif";
+      ctx.fillStyle = "#18181b";
+      ctx.font = "800 14px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(s.label, 0, cardH / 2 - 14);
+      ctx.fillText(s.label, 0, cardH / 2 - 12);
       ctx.restore();
     }
 
-    // Bottom glass metrics bar
-    drawRoundedRect(ctx, 36, height - 108, width - 72, 74, 22);
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(253,164,175,0.28)";
+    // Bottom bib footer bar with live timer + checkered flags + FER Y KARLA
+    const footerY = height - 130;
+    ctx.strokeStyle = "#2ca6a4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(32, footerY);
+    ctx.lineTo(width - 32, footerY);
     ctx.stroke();
 
     const elapsedSec = Math.round(progress * session.totalDurationSeconds);
@@ -336,14 +336,22 @@ export async function exportSessionReplayVideo(
       .toFixed(2)
       .replace(".", ",");
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 28px ui-monospace, monospace";
+    ctx.fillStyle = "#18181b";
+    ctx.font = "900 24px ui-monospace, monospace";
     ctx.textAlign = "left";
-    ctx.fillText(formatSeconds(elapsedSec), 64, height - 62);
+    ctx.fillText(formatSeconds(elapsedSec), 54, footerY + 38);
 
     ctx.textAlign = "right";
-    ctx.fillStyle = "#fda4af";
-    ctx.fillText(`${currentKm} km`, width - 64, height - 62);
+    ctx.fillStyle = "#2ca6a4";
+    ctx.fillText(`${currentKm} km`, width - 54, footerY + 38);
+
+    drawCheckeredStrip(ctx, 54, footerY + 58, 10, 2, 9);
+    drawCheckeredStrip(ctx, width - 54 - 90, footerY + 58, 10, 2, 9);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#18181b";
+    ctx.font = "700 20px Georgia, serif";
+    ctx.fillText("FER Y KARLA · 20 FEBRERO 2027", width / 2, footerY + 73);
 
     await new Promise((resolve) => setTimeout(resolve, 33));
   }
@@ -354,7 +362,7 @@ export async function exportSessionReplayVideo(
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `maraton-fernando-karla-${session.id.slice(0, 8)}.webm`;
+  anchor.download = `shekos-race-replay-${session.id.slice(0, 8)}.webm`;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 

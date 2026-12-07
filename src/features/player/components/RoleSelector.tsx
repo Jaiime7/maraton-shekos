@@ -153,24 +153,36 @@ export function RoleSelector() {
   };
 
   return (
-    <main className="flex min-h-dvh flex-col justify-between bg-neutral-50 px-5 py-8 text-neutral-950">
+    <main className="flex min-h-dvh flex-col justify-between bg-[#f6f4ee] px-4 py-6 text-zinc-900">
       <motion.section
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: "easeOut" }}
-        className="mx-auto my-auto flex w-full max-w-md flex-col gap-6"
+        className="mx-auto my-auto flex w-full max-w-md flex-col rounded-2xl border-2 border-zinc-900 bg-[#f6f4ee] p-2 shadow-lg"
       >
-        <header className="flex flex-col items-center gap-3 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-rose-700">
-            Maratón Sorpresa · El Retiro
-          </span>
-          <h1 className="text-4xl font-extrabold tracking-tight text-neutral-950">
-            Fernando &amp; Karla
-          </h1>
-          <p className="max-w-xs text-base font-medium text-neutral-600">
-            Maratón sorpresa preboda. Elige cómo participas hoy.
-          </p>
-        </header>
+        <div className="flex flex-col gap-5 rounded-xl border-2 border-[#2ca6a4] bg-[#fbfaf6] px-5 py-6">
+          <header className="flex flex-col items-center gap-2 text-center">
+            <div className="flex w-full items-center justify-between text-xs font-extrabold uppercase tracking-widest text-zinc-800">
+              <span>07 DIC</span>
+              <span className="h-2 w-14 rounded-xs shekos-checkered opacity-80" />
+              <span className="text-[#2ca6a4]">EL RETIRO</span>
+            </div>
+
+            <h1 className="mt-1 text-4xl font-black italic tracking-tight text-[#2ca6a4] sm:text-5xl">
+              SHEKOS RACE
+            </h1>
+
+            <div className="flex w-full items-center gap-2 pt-1">
+              <span className="h-px flex-1 bg-[#2ca6a4]/50" />
+              <span className="font-serif text-sm font-bold tracking-[0.18em] text-zinc-900 uppercase">
+                FER Y KARLA
+              </span>
+              <span className="h-px flex-1 bg-[#2ca6a4]/50" />
+            </div>
+            <p className="font-serif text-xs font-semibold tracking-[0.22em] text-zinc-600 uppercase">
+              20 FEBRERO 2027
+            </p>
+          </header>
 
         {session ? (
           <div className="flex flex-col gap-3 rounded-2xl border-2 border-neutral-900 bg-white p-5 shadow-sm">
@@ -194,7 +206,7 @@ export function RoleSelector() {
             <button
               type="button"
               onClick={handleContinueSession}
-              className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-5 text-base font-extrabold text-white shadow-sm transition active:scale-[0.99] hover:bg-rose-700"
+              className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-xl bg-[#2ca6a4] px-5 text-base font-extrabold text-white shadow-sm transition active:scale-[0.99] hover:bg-[#1f8280]"
             >
               Volver a la carrera →
             </button>
@@ -242,16 +254,16 @@ export function RoleSelector() {
             <button
               type="button"
               onClick={() => handleOpenProtectedRole("couple")}
-              className="flex min-h-24 w-full cursor-pointer flex-col items-start justify-center rounded-3xl bg-gradient-to-br from-rose-600 via-rose-600 to-pink-600 px-6 py-5 text-left text-white shadow-lg shadow-rose-600/25 ring-2 ring-rose-500/40 transition active:scale-[0.99] hover:from-rose-700 hover:to-pink-700"
+              className="flex min-h-24 w-full cursor-pointer flex-col items-start justify-center rounded-2xl border-2 border-zinc-900 bg-[#2ca6a4] px-5 py-4 text-left text-white shadow-md transition active:scale-[0.99] hover:bg-[#1f8280]"
             >
-              <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
-                Protagonistas
+              <span className="inline-flex items-center rounded-full bg-zinc-900/20 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                Protagonistas · Dorsal 01
               </span>
-              <span className="mt-1.5 text-2xl font-extrabold leading-tight">
+              <span className="mt-1.5 text-2xl font-black leading-tight">
                 Soy Fernando o Karla
               </span>
-              <span className="mt-1 text-sm font-medium text-rose-100">
-                ¡Empieza vuestra maratón sorpresa por El Retiro!
+              <span className="mt-1 text-sm font-medium text-teal-50">
+                ¡Empieza vuestra Shekos Race por El Retiro!
               </span>
             </button>
 
@@ -424,12 +436,20 @@ export function RoleSelector() {
             )}
           </div>
         )}
+        </div>
       </motion.section>
 
-      <footer className="mx-auto mt-8 flex w-full max-w-md justify-center pt-4">
+      <footer className="mx-auto mt-6 flex w-full max-w-md items-center justify-center gap-4 pt-2">
+        <Link
+          href="/history"
+          className="inline-flex min-h-11 items-center px-3 text-xs font-bold uppercase tracking-wider text-zinc-600 underline underline-offset-4 transition hover:text-[#2ca6a4]"
+        >
+          Historial
+        </Link>
+        <span className="text-zinc-300">·</span>
         <Link
           href="/staff"
-          className="inline-flex min-h-12 items-center px-4 text-sm font-semibold text-neutral-500 underline underline-offset-4 transition hover:text-neutral-900"
+          className="inline-flex min-h-11 items-center px-3 text-xs font-bold uppercase tracking-wider text-zinc-600 underline underline-offset-4 transition hover:text-zinc-950"
         >
           Acceso Staff 🔒
         </Link>

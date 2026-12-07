@@ -177,19 +177,19 @@ export function CheckpointModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 320, damping: 26 }}
-            className="flex max-h-[92dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-3xl border-2 border-rose-500 bg-white p-6 text-neutral-950 shadow-2xl"
+            className="flex max-h-[92dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-2xl border-2 border-zinc-900 bg-[#fbfaf6] p-6 text-zinc-900 shadow-2xl ring-4 ring-[#2ca6a4]/40"
           >
             {/* Visual pulse header (iOS fallback when vibrate() is unavailable) */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-[#2ca6a4]/30 pb-3">
               <motion.span
                 initial={{ scale: 0.85 }}
                 animate={{ scale: [1, 1.08, 1] }}
                 transition={{ duration: 0.5, repeat: 1 }}
-                className="inline-flex items-center rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white"
+                className="inline-flex items-center rounded-full bg-[#2ca6a4] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white"
               >
-                {isFinish ? "Meta alcanzada" : "Checkpoint desbloqueado"}
+                {isFinish ? "SHEKOS RACE · Meta" : "SHEKOS RACE · Parada"}
               </motion.span>
-              <span className="font-mono text-sm font-extrabold text-rose-700 tabular-nums">
+              <span className="font-mono text-sm font-extrabold text-zinc-900 tabular-nums">
                 Km {checkpoint.kilometer.toFixed(1).replace(".", ",")}
               </span>
             </div>

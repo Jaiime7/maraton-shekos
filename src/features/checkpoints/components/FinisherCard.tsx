@@ -96,20 +96,28 @@ export function FinisherCard({
         initial={{ opacity: 0, y: 32, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", stiffness: 280, damping: 24 }}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-3xl border-2 border-rose-500 bg-white p-6 text-center text-neutral-950 shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-2xl border-2 border-zinc-900 bg-[#fbfaf6] p-6 text-center text-zinc-900 shadow-2xl ring-4 ring-[#2ca6a4]/40"
       >
-        <div className="flex flex-col items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-rose-600 px-4 py-1 text-xs font-extrabold uppercase tracking-widest text-white">
-            Finisher · Corazón Completado
-          </span>
+        <div className="flex flex-col items-center gap-1.5 border-b border-[#2ca6a4]/40 pb-4">
+          <div className="flex w-full items-center justify-between text-[11px] font-extrabold uppercase tracking-widest text-zinc-700">
+            <span>07 DIC</span>
+            <span className="h-2 w-12 shekos-checkered opacity-80" />
+            <span className="text-[#2ca6a4]">FINISHER</span>
+          </div>
+          <p className="mt-1 text-3xl font-black italic tracking-tight text-[#2ca6a4]">
+            SHEKOS RACE
+          </p>
           <h2
             id="finisher-title"
-            className="text-3xl font-extrabold tracking-tight text-neutral-950"
+            className="font-serif text-2xl font-bold tracking-[0.14em] text-zinc-900 uppercase"
           >
-            ¡Fernando &amp; Karla!
+            FER Y KARLA
           </h2>
-          <p className="text-sm font-medium text-neutral-600">
-            Habéis cerrado el corazón completo de{" "}
+          <p className="font-serif text-xs font-semibold tracking-[0.2em] text-zinc-600 uppercase">
+            20 FEBRERO 2027
+          </p>
+          <p className="mt-1 text-sm font-medium text-zinc-600">
+            Habéis completado el recorrido de{" "}
             {totalDistanceKm.toFixed(1).replace(".", ",")} km rodeados de todo
             el pelotón.
           </p>

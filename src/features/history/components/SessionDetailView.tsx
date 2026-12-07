@@ -122,21 +122,21 @@ export function SessionDetailView({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <main className="min-h-dvh bg-neutral-50 px-4 py-6 text-neutral-950">
+    <main className="min-h-dvh bg-[#f6f4ee] px-4 py-6 text-zinc-900">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#2ca6a4]/40 pb-4">
           <div>
             <Link
               href="/history"
-              className="text-xs font-extrabold text-rose-600 hover:underline"
+              className="text-xs font-extrabold uppercase tracking-wider text-[#2ca6a4] hover:underline"
             >
-              ← Todas las sesiones guardadas
+              ← Historial SHEKOS RACE
             </Link>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-950">
-              {session.name}
+            <h1 className="mt-1 text-2xl font-black italic tracking-tight text-[#2ca6a4]">
+              SHEKOS RACE — {session.name}
             </h1>
-            <p className="text-xs font-semibold text-neutral-500">
-              Inicio: {formatClock(session.startedAt)} · Fin:{" "}
+            <p className="font-serif text-xs font-bold tracking-[0.16em] text-zinc-700 uppercase">
+              FER Y KARLA · Inicio {formatClock(session.startedAt)} · Fin{" "}
               {formatClock(session.finishedAt)}
             </p>
           </div>

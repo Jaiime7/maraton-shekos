@@ -78,8 +78,8 @@ export function PelotonBar({
                   title={`${label} (Km ${checkpoint.kilometer.toFixed(1).replace(".", ",")})`}
                   className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-extrabold transition-all ${
                     isUnlocked
-                      ? "border-rose-600 bg-gradient-to-br from-rose-500 to-amber-500 text-white shadow-sm"
-                      : "border-dashed border-neutral-300 bg-neutral-100 text-neutral-400 grayscale opacity-60"
+                      ? "border-zinc-900 bg-[#2ca6a4] text-white shadow-sm"
+                      : "border-dashed border-zinc-300 bg-[#f6f4ee] text-zinc-400 grayscale opacity-60"
                   }`}
                 >
                   {checkpoint.friendAvatarUrl ? (

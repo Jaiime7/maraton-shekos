@@ -95,22 +95,21 @@ export function SessionHistoryList() {
   };
 
   return (
-    <main className="min-h-dvh bg-neutral-50 px-5 py-8 text-neutral-950">
+    <main className="min-h-dvh bg-[#f6f4ee] px-5 py-8 text-zinc-900">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-        <header className="flex items-center justify-between gap-3">
+        <header className="flex items-center justify-between gap-3 border-b-2 border-[#2ca6a4]/40 pb-4">
           <div>
             <Link
               href="/"
-              className="text-xs font-extrabold text-rose-600 hover:underline"
+              className="text-xs font-extrabold uppercase tracking-wider text-[#2ca6a4] hover:underline"
             >
-              ← Inicio
+              ← SHEKOS RACE
             </Link>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight">
-              Historial y Recuerdos
+            <h1 className="mt-1 text-3xl font-black italic tracking-tight text-[#2ca6a4]">
+              SHEKOS RACE · HISTORIAL
             </h1>
-            <p className="text-sm font-medium text-neutral-600">
-              Recupera cualquier sesión guardada con replay en vídeo, fotos en
-              el mapa, tiempos y logs.
+            <p className="font-serif text-xs font-bold tracking-[0.18em] text-zinc-700 uppercase">
+              FER Y KARLA · 20 FEBRERO 2027
             </p>
           </div>
         </header>

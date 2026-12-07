@@ -1,6 +1,6 @@
 import { buildSmoothHeartRoute, getRouteBounds } from "@/features/map";
 import type { Coordinates, SavedRaceSession } from "@/types/marathon";
-import { drawRomanticSparkles } from "./heartArt";
+import { generateParametricHeart, sampleHeartPointAtRatio } from "./heartArt";
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -50,14 +50,29 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-// Simplified dark-mode vector landmarks of Parque del Retiro (Madrid)
+function drawCheckeredStrip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cols: number,
+  rows: number,
+  cell: number,
+) {
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? "#18181b" : "#f6f4ee";
+      ctx.fillRect(x + c * cell, y + r * cell, cell, cell);
+    }
+  }
+}
+
 const RETIRO_PARK_POLYGON: Coordinates[] = [
-  { lat: 40.4199, lng: -3.6888 }, // Puerta de la Independencia (NW)
-  { lat: 40.4215, lng: -3.6801 }, // Puerta de O'Donnell (NE)
-  { lat: 40.4171, lng: -3.6786 }, // Puerta de Sainz de Baranda (E)
-  { lat: 40.4109, lng: -3.6766 }, // Puerta de Mariano de Cavia (SE)
-  { lat: 40.4086, lng: -3.6776 }, // South-East corner
-  { lat: 40.4092, lng: -3.6882 }, // Cuesta de Moyano (SW)
+  { lat: 40.4199, lng: -3.6888 },
+  { lat: 40.4215, lng: -3.6801 },
+  { lat: 40.4171, lng: -3.6786 },
+  { lat: 40.4109, lng: -3.6766 },
+  { lat: 40.4086, lng: -3.6776 },
+  { lat: 40.4092, lng: -3.6882 },
 ];
 
 const ESTANQUE_GRANDE_POLYGON: Coordinates[] = [
@@ -70,9 +85,10 @@ const ESTANQUE_GRANDE_POLYGON: Coordinates[] = [
 const CRISTAL_POND_CENTER: Coordinates = { lat: 40.4136, lng: -3.6815 };
 
 /**
- * Generates a high-resolution 1080x1920 (9:16 Stories) Strava-style PNG poster
- * showing a dark stylized map of Parque del Retiro with the real recorded heart
- * route glowing on top, friend names, metrics, and a Polaroid selfie collage.
+ * Generates a 1080x1920 (9:16) SHEKOS RACE poster matching the physical race bib:
+ * cream paper, double charcoal + teal frame, subtle Parque del Retiro map + real route
+ * underlay, bold symmetrical heart silhouette with friend names, Strava metrics,
+ * Polaroid selfie collage, and checkered FER Y KARLA · 20 FEBRERO 2027 footer.
  */
 export async function exportSessionPosterPng(
   session: SavedRaceSession,
@@ -91,104 +107,97 @@ export async function exportSessionPosterPng(
     return { ok: false, error: "No se pudo inicializar el lienzo del póster." };
   }
 
-  // 1. Deep velvet midnight-to-plum background
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#0b0714");
-  bg.addColorStop(0.48, "#1c0e24");
-  bg.addColorStop(1, "#0d1224");
-  ctx.fillStyle = bg;
+  // 1. Warm cream paper background (matching physical bib)
+  ctx.fillStyle = "#f6f4ee";
   ctx.fillRect(0, 0, width, height);
 
-  drawRomanticSparkles(ctx, width, height, 0.8);
+  // Outer charcoal bib border + inner teal bib border
+  ctx.strokeStyle = "#18181b";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(28, 28, width - 56, height - 56);
 
-  // 2. Header
+  ctx.strokeStyle = "#2ca6a4";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(48, 48, width - 96, height - 96);
+
+  // 2. Top bib header: 07 DIC + SHEKOS RACE
+  ctx.fillStyle = "#18181b";
+  ctx.font = "800 32px Georgia, serif";
+  ctx.textAlign = "left";
+  ctx.fillText("07", 86, 122);
+  ctx.fillText("DIC", 82, 158);
+
   ctx.textAlign = "center";
-  ctx.fillStyle = "#fda4af";
-  ctx.font = "700 24px system-ui, sans-serif";
-  ctx.fillText("MARATÓN SORPRESA · PARQUE DEL RETIRO", width / 2, 102);
+  ctx.fillStyle = "#2ca6a4";
+  ctx.font = "italic 900 84px system-ui, sans-serif";
+  ctx.fillText("SHEKOS RACE", width / 2 + 24, 154);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "800 72px system-ui, sans-serif";
-  ctx.fillText("Fernando & Karla", width / 2, 184);
+  // Teal divider line under header
+  ctx.strokeStyle = "#2ca6a4";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(74, 186);
+  ctx.lineTo(width - 74, 186);
+  ctx.stroke();
 
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "600 24px system-ui, sans-serif";
-  ctx.fillText(session.name, width / 2, 232);
-
-  // 3. Stylized Dark Map Card of Parque del Retiro + Real Glowing Heart Route
-  const cardX = 72;
-  const cardY = 274;
-  const cardW = width - 144;
-  const cardH = 730;
+  // 3. Center Map + Heart Card
+  const cardX = 76;
+  const cardY = 216;
+  const cardW = width - 152;
+  const cardH = 740;
 
   ctx.save();
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 38);
-  ctx.fillStyle = "#111827";
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
+  ctx.fillStyle = "#efece3";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(253, 164, 175, 0.28)";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#2ca6a4";
   ctx.stroke();
   ctx.clip();
 
-  // Subtle ambient rose glow inside map card
-  const mapGlow = ctx.createRadialGradient(
-    width / 2,
-    cardY + cardH / 2,
-    30,
-    width / 2,
-    cardY + cardH / 2,
-    420,
-  );
-  mapGlow.addColorStop(0, "rgba(244, 63, 94, 0.22)");
-  mapGlow.addColorStop(1, "rgba(17, 24, 39, 0)");
-  ctx.fillStyle = mapGlow;
-  ctx.fillRect(cardX, cardY, cardW, cardH);
-
+  // Subtle Parque del Retiro editorial map backdrop
   const smoothRoute = buildSmoothHeartRoute(session.checkpoints).path;
-  const routePoints: Coordinates[] =
+  const realRoutePoints: Coordinates[] =
     session.trackPoints.length >= 8
       ? session.trackPoints.map((pt) => ({ lat: pt.lat, lng: pt.lng }))
       : smoothRoute;
 
-  // Preserve true geographic aspect ratio (cos(lat) for Madrid)
-  const allGeo = [...RETIRO_PARK_POLYGON, ...routePoints];
+  const allGeo = [...RETIRO_PARK_POLYGON, ...realRoutePoints];
   const bounds = getRouteBounds(allGeo);
   const cosLat = Math.cos(((bounds.north + bounds.south) / 2) * (Math.PI / 180));
   const geoW = Math.max(0.001, (bounds.east - bounds.west) * cosLat);
   const geoH = Math.max(0.001, bounds.north - bounds.south);
 
-  const pad = 74;
-  const availW = cardW - pad * 2;
-  const availH = cardH - pad * 2;
-  const scale = Math.min(availW / geoW, availH / geoH);
-
-  const renderedW = geoW * scale;
-  const renderedH = geoH * scale;
-  const originX = cardX + (cardW - renderedW) / 2;
-  const originY = cardY + (cardH - renderedH) / 2;
+  const mapPad = 56;
+  const scale = Math.min(
+    (cardW - mapPad * 2) / geoW,
+    (cardH - mapPad * 2) / geoH,
+  );
+  const originX = cardX + (cardW - geoW * scale) / 2;
+  const originY = cardY + (cardH - geoH * scale) / 2;
 
   const project = (pt: Coordinates) => ({
     x: originX + (pt.lng - bounds.west) * cosLat * scale,
     y: originY + (bounds.north - pt.lat) * scale,
   });
 
-  // Subtle dark street grid lines
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+  // Subtle street grid
+  ctx.strokeStyle = "rgba(24, 24, 27, 0.06)";
   ctx.lineWidth = 1.5;
-  for (let gx = cardX + 60; gx < cardX + cardW; gx += 75) {
+  for (let gx = cardX + 50; gx < cardX + cardW; gx += 65) {
     ctx.beginPath();
     ctx.moveTo(gx, cardY);
     ctx.lineTo(gx, cardY + cardH);
     ctx.stroke();
   }
-  for (let gy = cardY + 60; gy < cardY + cardH; gy += 75) {
+  for (let gy = cardY + 50; gy < cardY + cardH; gy += 65) {
     ctx.beginPath();
     ctx.moveTo(cardX, gy);
     ctx.lineTo(cardX + cardW, gy);
     ctx.stroke();
   }
 
-  // Retiro Park green silhouette
+  // Retiro Park soft sage silhouette
   ctx.beginPath();
   RETIRO_PARK_POLYGON.forEach((pt, idx) => {
     const p = project(pt);
@@ -196,13 +205,13 @@ export async function exportSessionPosterPng(
     else ctx.lineTo(p.x, p.y);
   });
   ctx.closePath();
-  ctx.fillStyle = "rgba(16, 185, 129, 0.12)";
+  ctx.fillStyle = "rgba(44, 166, 164, 0.14)";
   ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(52, 211, 153, 0.28)";
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(44, 166, 164, 0.35)";
   ctx.stroke();
 
-  // Estanque Grande (blue lake)
+  // Estanque Grande & Palacio de Cristal pond
   ctx.beginPath();
   ESTANQUE_GRANDE_POLYGON.forEach((pt, idx) => {
     const p = project(pt);
@@ -210,90 +219,81 @@ export async function exportSessionPosterPng(
     else ctx.lineTo(p.x, p.y);
   });
   ctx.closePath();
-  ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+  ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "rgba(125, 211, 252, 0.35)";
-  ctx.stroke();
 
-  // Palacio de Cristal little pond
   const cristalP = project(CRISTAL_POND_CENTER);
   ctx.beginPath();
-  ctx.ellipse(cristalP.x, cristalP.y, 18, 12, -0.3, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+  ctx.ellipse(cristalP.x, cristalP.y, 16, 11, -0.3, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
   ctx.fill();
 
-  // Subtle street labels around Retiro
-  ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
-  ctx.font = "700 18px system-ui, sans-serif";
+  // Subtle street names
+  ctx.fillStyle = "rgba(24, 24, 27, 0.38)";
+  ctx.font = "700 16px system-ui, sans-serif";
   ctx.textAlign = "center";
   const northLabel = project({ lat: 40.4216, lng: -3.6845 });
-  ctx.fillText("C. DE ALCALÁ", northLabel.x, northLabel.y - 16);
+  ctx.fillText("C. DE ALCALÁ", northLabel.x, northLabel.y - 12);
 
-  ctx.save();
-  const westLabel = project({ lat: 40.4148, lng: -3.6898 });
-  ctx.translate(westLabel.x - 18, westLabel.y);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText("C. DE ALFONSO XII", 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  const eastLabel = project({ lat: 40.4155, lng: -3.6772 });
-  ctx.translate(eastLabel.x + 22, eastLabel.y);
-  ctx.rotate(Math.PI / 2 - 0.2);
-  ctx.fillText("AV. MENÉNDEZ PELAYO", 0, 0);
-  ctx.restore();
-
-  // Draw the REAL glowing heart route over the Retiro map!
-  if (routePoints.length >= 2) {
+  // Subtle dashed underlay of the real GPS route over El Retiro
+  if (realRoutePoints.length >= 2) {
     ctx.save();
     ctx.beginPath();
-    routePoints.forEach((pt, idx) => {
+    ctx.setLineDash([8, 8]);
+    realRoutePoints.forEach((pt, idx) => {
       const p = project(pt);
       if (idx === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     });
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Soft rose fill inside the traced heart
-    ctx.fillStyle = "rgba(244, 63, 94, 0.14)";
-    ctx.fill();
-
-    // Outer neon bloom
-    ctx.strokeStyle = "rgba(244, 63, 94, 0.42)";
-    ctx.lineWidth = 28;
-    ctx.stroke();
-
-    // Crisp neon rose-pink stroke
-    const strokeGrad = ctx.createLinearGradient(
-      cardX,
-      cardY,
-      cardX + cardW,
-      cardY + cardH,
-    );
-    strokeGrad.addColorStop(0, "#fda4af");
-    strokeGrad.addColorStop(0.5, "#f43f5e");
-    strokeGrad.addColorStop(1, "#fb7185");
-    ctx.strokeStyle = strokeGrad;
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = "rgba(44, 166, 164, 0.55)";
+    ctx.lineWidth = 4;
     ctx.stroke();
     ctx.restore();
   }
 
-  // Checkpoint pins + friend names around the real Retiro route
-  const centerProj = project({ lat: 40.415, lng: -3.6835 });
-  const totalCheckpoints = session.checkpoints.length;
+  // Hero symmetrical HEART silhouette prominently drawn over the Retiro map!
+  const heartCx = width / 2;
+  const heartCy = cardY + cardH / 2 + 12;
+  const heartPoints = generateParametricHeart(heartCx, heartCy, 19.5, 240);
 
+  ctx.save();
+  ctx.beginPath();
+  heartPoints.forEach((p, idx) => {
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = "rgba(225, 29, 72, 0.08)";
+  ctx.fill();
+
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(225, 29, 72, 0.26)";
+  ctx.lineWidth = 26;
+  ctx.stroke();
+
+  ctx.strokeStyle = "#e11d48";
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.restore();
+
+  // Friend pins & names around the heart
+  const totalCheckpoints = session.checkpoints.length;
   session.checkpoints.forEach((cp, idx) => {
-    const p = project(cp.coordinates);
+    const ratio = totalCheckpoints > 1 ? idx / (totalCheckpoints - 1) : 0;
+    const { point, nx, ny } = sampleHeartPointAtRatio(
+      heartPoints,
+      ratio,
+      heartCx,
+      heartCy,
+    );
     const isStartOrFinish = idx === 0 || idx === totalCheckpoints - 1;
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y, isStartOrFinish ? 13 : 10, 0, Math.PI * 2);
-    ctx.fillStyle = isStartOrFinish ? "#e11d48" : "#10b981";
+    ctx.arc(point.x, point.y, isStartOrFinish ? 13 : 10, 0, Math.PI * 2);
+    ctx.fillStyle = isStartOrFinish ? "#18181b" : "#2ca6a4";
     ctx.fill();
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 4;
     ctx.strokeStyle = "#ffffff";
     ctx.stroke();
 
@@ -305,98 +305,87 @@ export async function exportSessionPosterPng(
         : (cp.friendName ?? `P${idx + 1}`);
     const lastFriend =
       session.checkpoints[totalCheckpoints - 1]?.friendName ?? "Meta";
-
     const label =
       idx === 0 && totalCheckpoints > 1
         ? `${rawName} · ${lastFriend}`
         : rawName;
 
-    const dx = p.x - centerProj.x;
-    const dy = p.y - centerProj.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const offset = idx === 0 ? 34 : 28;
-
+    const offset = idx === 0 ? 36 : 34;
     ctx.save();
     ctx.font = "800 20px system-ui, sans-serif";
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-    ctx.shadowBlur = 8;
+    ctx.fillStyle = "#18181b";
     ctx.textAlign =
-      Math.abs(dx / len) < 0.25 ? "center" : dx > 0 ? "left" : "right";
-    ctx.fillText(label, p.x + (dx / len) * offset, p.y + (dy / len) * offset + 6);
+      Math.abs(nx) < 0.25 ? "center" : nx > 0 ? "left" : "right";
+    ctx.fillText(label, point.x + nx * offset, point.y + ny * offset + 7);
     ctx.restore();
   });
 
-  // Subtle corner badge inside the map card
-  ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
-  drawRoundedRect(ctx, cardX + 24, cardY + 24, 240, 42, 21);
+  // Corner map tag
+  ctx.fillStyle = "#18181b";
+  drawRoundedRect(ctx, cardX + 22, cardY + 22, 232, 40, 20);
   ctx.fill();
-  ctx.fillStyle = "#fda4af";
-  ctx.font = "800 17px system-ui, sans-serif";
+  ctx.fillStyle = "#f6f4ee";
+  ctx.font = "800 16px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("MADRID · EL RETIRO", cardX + 144, cardY + 51);
+  ctx.fillText("EL RETIRO · MADRID", cardX + 138, cardY + 48);
 
   ctx.restore();
 
-  // 4. Metrics bar (Strava style)
-  const metricsY = 1042;
-  drawRoundedRect(ctx, 72, metricsY, width - 144, 168, 32);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+  // 4. Metrics bar (Bib charcoal + teal style)
+  const metricsY = 988;
+  drawRoundedRect(ctx, 76, metricsY, width - 152, 158, 22);
+  ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(253, 164, 175, 0.28)";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#18181b";
   ctx.stroke();
 
   const metrics = [
     {
       label: "TIEMPO",
       value: formatDuration(session.totalDurationSeconds),
-      color: "#ffffff",
+      color: "#18181b",
     },
     {
       label: "DISTANCIA",
       value: `${session.totalDistanceKm.toFixed(2).replace(".", ",")} km`,
-      color: "#fda4af",
+      color: "#2ca6a4",
     },
     {
       label: "RITMO",
       value: formatPace(session.totalDurationSeconds, session.totalDistanceKm),
-      color: "#ffffff",
+      color: "#18181b",
     },
   ];
 
-  const colW = (width - 144) / 3;
+  const colW = (width - 152) / 3;
   metrics.forEach((metric, idx) => {
-    const cx = 72 + colW * idx + colW / 2;
+    const cx = 76 + colW * idx + colW / 2;
     ctx.textAlign = "center";
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "700 21px system-ui, sans-serif";
-    ctx.fillText(metric.label, cx, metricsY + 56);
+    ctx.fillStyle = "#52525b";
+    ctx.font = "800 20px system-ui, sans-serif";
+    ctx.fillText(metric.label, cx, metricsY + 52);
 
     ctx.fillStyle = metric.color;
-    ctx.font = "800 44px ui-monospace, monospace";
-    ctx.fillText(metric.value, cx, metricsY + 120);
+    ctx.font = "900 44px ui-monospace, monospace";
+    ctx.fillText(metric.value, cx, metricsY + 114);
   });
 
   // 5. Selfie Polaroid Collage (4x2 grid)
   const selfiesToShow = session.selfies.slice(0, 8);
-  const gridTop = 1264;
+  const gridTop = 1196;
 
   if (selfiesToShow.length > 0) {
     ctx.textAlign = "center";
-    ctx.fillStyle = "#fda4af";
-    ctx.font = "700 24px system-ui, sans-serif";
-    ctx.fillText(
-      "LA BOLA DE NIEVE · RECUERDOS DEL RECORRIDO",
-      width / 2,
-      gridTop,
-    );
+    ctx.fillStyle = "#2ca6a4";
+    ctx.font = "800 22px system-ui, sans-serif";
+    ctx.fillText("RECUERDOS DEL RECORRIDO", width / 2, gridTop);
 
     const cols = 4;
-    const gap = 22;
-    const padX = 72;
-    const cardW = (width - padX * 2 - gap * (cols - 1)) / cols;
-    const cardH = cardW + 46;
+    const gap = 20;
+    const padX = 76;
+    const photoCardW = (width - padX * 2 - gap * (cols - 1)) / cols;
+    const photoCardH = photoCardW + 44;
 
     const loaded = await Promise.all(
       selfiesToShow.map(async (s) => {
@@ -414,72 +403,91 @@ export async function exportSessionPosterPng(
     loaded.forEach((item, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
-      const x = padX + col * (cardW + gap);
-      const y = gridTop + 34 + row * (cardH + gap);
+      const x = padX + col * (photoCardW + gap);
+      const y = gridTop + 28 + row * (photoCardH + gap);
 
       ctx.save();
-      const tilt = (idx % 2 === 0 ? -1 : 1) * 0.022;
-      ctx.translate(x + cardW / 2, y + cardH / 2);
+      const tilt = (idx % 2 === 0 ? -1 : 1) * 0.018;
+      ctx.translate(x + photoCardW / 2, y + photoCardH / 2);
       ctx.rotate(tilt);
 
-      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-      ctx.shadowBlur = 16;
-      drawRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 16);
+      ctx.shadowColor = "rgba(24, 24, 27, 0.18)";
+      ctx.shadowBlur = 12;
+      drawRoundedRect(
+        ctx,
+        -photoCardW / 2,
+        -photoCardH / 2,
+        photoCardW,
+        photoCardH,
+        14,
+      );
       ctx.fillStyle = "#ffffff";
       ctx.fill();
       ctx.shadowBlur = 0;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#18181b";
+      ctx.stroke();
 
       if (item.img) {
         ctx.save();
         drawRoundedRect(
           ctx,
-          -cardW / 2 + 8,
-          -cardH / 2 + 8,
-          cardW - 16,
-          cardW - 16,
-          10,
+          -photoCardW / 2 + 8,
+          -photoCardH / 2 + 8,
+          photoCardW - 16,
+          photoCardW - 16,
+          8,
         );
         ctx.clip();
 
         const side = Math.min(item.img.width, item.img.height);
-        const sx = (item.img.width - side) / 2;
-        const sy = (item.img.height - side) / 2;
         ctx.drawImage(
           item.img,
-          sx,
-          sy,
+          (item.img.width - side) / 2,
+          (item.img.height - side) / 2,
           side,
           side,
-          -cardW / 2 + 8,
-          -cardH / 2 + 8,
-          cardW - 16,
-          cardW - 16,
+          -photoCardW / 2 + 8,
+          -photoCardH / 2 + 8,
+          photoCardW - 16,
+          photoCardW - 16,
         );
         ctx.restore();
       }
 
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "800 22px system-ui, sans-serif";
+      ctx.fillStyle = "#18181b";
+      ctx.font = "800 20px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(item.label, 0, cardH / 2 - 14);
+      ctx.fillText(item.label, 0, photoCardH / 2 - 13);
       ctx.restore();
     });
   }
 
-  // Footer signature
-  ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
-  ctx.font = "600 22px system-ui, sans-serif";
+  // 6. Official Physical Bib Footer: Checkered strips + FER Y KARLA · 20 FEBRERO 2027
+  const footerLineY = height - 186;
+  ctx.strokeStyle = "#2ca6a4";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(48, footerLineY);
+  ctx.lineTo(width - 48, footerLineY);
+  ctx.stroke();
+
+  drawCheckeredStrip(ctx, 84, footerLineY + 46, 12, 3, 12);
+  drawCheckeredStrip(ctx, width - 84 - 144, footerLineY + 46, 12, 3, 12);
+
   ctx.textAlign = "center";
-  ctx.fillText(
-    "Hecho con cariño para Fernando & Karla ❤️",
-    width / 2,
-    height - 46,
-  );
+  ctx.fillStyle = "#18181b";
+  ctx.font = "700 36px Georgia, serif";
+  ctx.fillText("FER Y KARLA", width / 2, footerLineY + 58);
+
+  ctx.fillStyle = "#27272a";
+  ctx.font = "600 26px Georgia, serif";
+  ctx.fillText("20 FEBRERO 2027", width / 2, footerLineY + 102);
 
   const dataUrl = canvas.toDataURL("image/png");
   const anchor = document.createElement("a");
   anchor.href = dataUrl;
-  anchor.download = `poster-fernando-karla-${session.id.slice(0, 8)}.png`;
+  anchor.download = `shekos-race-poster-${session.id.slice(0, 8)}.png`;
   anchor.click();
 
   return { ok: true };

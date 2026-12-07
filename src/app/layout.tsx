@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Maratón Sorpresa — Fernando & Karla",
-  description: "12 km, dos rutas, un solo corazón.",
+  title: "SHEKOS RACE — Fer y Karla",
+  description: "SHEKOS RACE · 07 DIC · Fer y Karla · 20 Febrero 2027",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
