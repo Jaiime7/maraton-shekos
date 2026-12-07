@@ -1,5 +1,9 @@
-import { buildSmoothHeartRoute, getRouteBounds } from "@/features/map";
-import type { Coordinates, SavedRaceSession } from "@/types/marathon";
+import type { SavedRaceSession } from "@/types/marathon";
+import {
+  drawRomanticSparkles,
+  generateParametricHeart,
+  sampleHeartPointAtRatio,
+} from "./heartArt";
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -50,8 +54,9 @@ function drawRoundedRect(
 }
 
 /**
- * Generates a high-resolution 1080x1920 (9:16 Stories) Strava-style PNG poster
- * with the glowing heart route, race metrics, and a collage of all checkpoint selfies.
+ * Generates a high-resolution 1080x1920 (9:16 Stories) romantic Strava-style
+ * PNG poster with a balanced neon heart silhouette, friend names around the
+ * curve, race metrics, and a Polaroid collage of all checkpoint selfies.
  */
 export async function exportSessionPosterPng(
   session: SavedRaceSession,
@@ -70,105 +75,157 @@ export async function exportSessionPosterPng(
     return { ok: false, error: "No se pudo inicializar el lienzo del póster." };
   }
 
-  // 1. Background gradient
-  const bg = ctx.createLinearGradient(0, 0, 0, height);
-  bg.addColorStop(0, "#090d16");
-  bg.addColorStop(0.5, "#191124");
-  bg.addColorStop(1, "#0f172a");
+  // 1. Velvet midnight-to-plum romantic gradient background
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, "#0b0714");
+  bg.addColorStop(0.48, "#1f0d24");
+  bg.addColorStop(1, "#0d1224");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Ambient rose glow behind heart
+  drawRomanticSparkles(ctx, width, height, 0.8);
+
+  // Ambient rose-gold radial glow behind heart
+  const heartCx = width / 2;
+  const heartCy = 635;
   const glow = ctx.createRadialGradient(
-    width / 2,
-    680,
-    40,
-    width / 2,
-    680,
-    480,
+    heartCx,
+    heartCy,
+    30,
+    heartCx,
+    heartCy,
+    460,
   );
-  glow.addColorStop(0, "rgba(225, 29, 72, 0.28)");
-  glow.addColorStop(1, "rgba(225, 29, 72, 0)");
+  glow.addColorStop(0, "rgba(244, 63, 94, 0.34)");
+  glow.addColorStop(0.55, "rgba(251, 113, 133, 0.12)");
+  glow.addColorStop(1, "rgba(244, 63, 94, 0)");
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 200, width, 960);
+  ctx.fillRect(0, 160, width, 960);
 
   // 2. Header
   ctx.textAlign = "center";
   ctx.fillStyle = "#fda4af";
-  ctx.font = "700 28px system-ui, sans-serif";
-  ctx.fillText("MARATÓN SORPRESA · PARQUE DEL RETIRO", width / 2, 115);
+  ctx.font = "700 24px system-ui, sans-serif";
+  ctx.fillText("MARATÓN SORPRESA · PARQUE DEL RETIRO", width / 2, 110);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 68px system-ui, sans-serif";
-  ctx.fillText("Fernando & Karla", width / 2, 198);
+  ctx.font = "800 72px system-ui, sans-serif";
+  ctx.fillText("Fernando & Karla", width / 2, 194);
 
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "600 26px system-ui, sans-serif";
-  ctx.fillText(session.name, width / 2, 248);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "600 25px system-ui, sans-serif";
+  ctx.fillText(session.name, width / 2, 244);
 
-  // 3. Glowing Heart Route
-  const smoothRoute = buildSmoothHeartRoute(session.checkpoints).path;
-  const routePoints: Coordinates[] =
-    session.trackPoints.length >= 8
-      ? session.trackPoints.map((pt) => ({ lat: pt.lat, lng: pt.lng }))
-      : smoothRoute;
+  // 3. Balanced, lush romantic heart curve
+  const heartPoints = generateParametricHeart(heartCx, heartCy, 21.5, 240);
 
-  if (routePoints.length >= 2) {
-    const bounds = getRouteBounds(routePoints);
-    const latSpan = Math.max(0.0008, bounds.north - bounds.south);
-    const lngSpan = Math.max(0.0008, bounds.east - bounds.west);
+  ctx.save();
+  ctx.beginPath();
+  heartPoints.forEach((p, idx) => {
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.closePath();
 
-    const mapBox = { x: 140, y: 310, w: width - 280, h: 660 };
-    const project = (pt: Coordinates) => {
-      const nx = (pt.lng - bounds.west) / lngSpan;
-      const ny = 1 - (pt.lat - bounds.south) / latSpan;
-      return {
-        x: mapBox.x + nx * mapBox.w,
-        y: mapBox.y + ny * mapBox.h,
-      };
-    };
+  // Soft glowing rose fill inside the heart
+  const fillGrad = ctx.createRadialGradient(
+    heartCx,
+    heartCy - 30,
+    20,
+    heartCx,
+    heartCy,
+    360,
+  );
+  fillGrad.addColorStop(0, "rgba(251, 113, 133, 0.22)");
+  fillGrad.addColorStop(1, "rgba(225, 29, 72, 0.06)");
+  ctx.fillStyle = fillGrad;
+  ctx.fill();
+
+  // Outer neon bloom
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(244, 63, 94, 0.38)";
+  ctx.lineWidth = 34;
+  ctx.stroke();
+
+  // Mid rose-gold glow
+  ctx.strokeStyle = "rgba(251, 113, 133, 0.65)";
+  ctx.lineWidth = 18;
+  ctx.stroke();
+
+  // Crisp bright heart stroke
+  const strokeGrad = ctx.createLinearGradient(
+    heartCx - 320,
+    heartCy - 260,
+    heartCx + 320,
+    heartCy + 260,
+  );
+  strokeGrad.addColorStop(0, "#fda4af");
+  strokeGrad.addColorStop(0.45, "#f43f5e");
+  strokeGrad.addColorStop(1, "#fb7185");
+  ctx.strokeStyle = strokeGrad;
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle centerpiece monogram inside the heart
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.font = "800 92px Georgia, serif";
+  ctx.fillText("F & K", heartCx, heartCy + 26);
+  ctx.restore();
+
+  // Checkpoint nodes & friend names neatly arranged around the heart
+  const totalCheckpoints = session.checkpoints.length;
+  session.checkpoints.forEach((cp, idx) => {
+    const ratio =
+      totalCheckpoints > 1 ? idx / (totalCheckpoints - 1) : 0;
+    const { point, nx, ny } = sampleHeartPointAtRatio(
+      heartPoints,
+      ratio,
+      heartCx,
+      heartCy,
+    );
+
+    const isStartOrFinish = idx === 0 || idx === totalCheckpoints - 1;
+
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, isStartOrFinish ? 14 : 11, 0, Math.PI * 2);
+    ctx.fillStyle = isStartOrFinish ? "#e11d48" : "#10b981";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    // Avoid overlapping label for idx=0 and idx=last (same bottom tip)
+    if (idx === totalCheckpoints - 1 && totalCheckpoints > 1) return;
+
+    const label =
+      idx === 0 && totalCheckpoints > 1
+        ? `${cp.friendName ?? "Salida"} · ${session.checkpoints[totalCheckpoints - 1].friendName ?? "Meta"}`
+        : (cp.friendName ?? `P${idx + 1}`);
+
+    const offset = idx === 0 ? 44 : 42;
+    const lx = point.x + nx * offset;
+    const ly = point.y + ny * offset;
 
     ctx.save();
-    ctx.beginPath();
-    routePoints.forEach((pt, idx) => {
-      const p = project(pt);
-      if (idx === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    });
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Outer neon glow
-    ctx.strokeStyle = "rgba(244, 63, 94, 0.35)";
-    ctx.lineWidth = 28;
-    ctx.stroke();
-
-    // Crisp heart core
-    ctx.strokeStyle = "#f43f5e";
-    ctx.lineWidth = 12;
-    ctx.stroke();
+    ctx.font = "700 22px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.textAlign =
+      Math.abs(nx) < 0.25 ? "center" : nx > 0 ? "left" : "right";
+    ctx.fillText(label, lx, ly + 7);
     ctx.restore();
-
-    // Checkpoint markers
-    for (const cp of session.checkpoints) {
-      const p = project(cp.coordinates);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
-      ctx.fillStyle = cp.type === "finish" ? "#e11d48" : "#10b981";
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#ffffff";
-      ctx.stroke();
-    }
-  }
+  });
 
   // 4. Metrics bar (Strava style)
-  const metricsY = 1035;
-  drawRoundedRect(ctx, 72, metricsY, width - 144, 170, 32);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+  const metricsY = 1045;
+  drawRoundedRect(ctx, 72, metricsY, width - 144, 168, 32);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.strokeStyle = "rgba(253, 164, 175, 0.28)";
   ctx.stroke();
 
   const metrics = [
@@ -192,29 +249,35 @@ export async function exportSessionPosterPng(
   const colW = (width - 144) / 3;
   metrics.forEach((metric, idx) => {
     const cx = 72 + colW * idx + colW / 2;
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "700 22px system-ui, sans-serif";
-    ctx.fillText(metric.label, cx, metricsY + 58);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "700 21px system-ui, sans-serif";
+    ctx.fillText(metric.label, cx, metricsY + 56);
 
     ctx.fillStyle = metric.color;
     ctx.font = "800 44px ui-monospace, monospace";
-    ctx.fillText(metric.value, cx, metricsY + 122);
+    ctx.fillText(metric.value, cx, metricsY + 120);
   });
 
-  // 5. Selfie Collage (4x2 grid)
+  // 5. Selfie Polaroid Collage (4x2 grid)
   const selfiesToShow = session.selfies.slice(0, 8);
-  const gridTop = 1255;
+  const gridTop = 1265;
 
   if (selfiesToShow.length > 0) {
+    ctx.textAlign = "center";
     ctx.fillStyle = "#fda4af";
     ctx.font = "700 24px system-ui, sans-serif";
-    ctx.fillText("LA BOLA DE NIEVE · RECUERDOS DEL RECORRIDO", width / 2, gridTop);
+    ctx.fillText(
+      "LA BOLA DE NIEVE · RECUERDOS DEL RECORRIDO",
+      width / 2,
+      gridTop,
+    );
 
     const cols = 4;
     const gap = 22;
     const padX = 72;
     const cardW = (width - padX * 2 - gap * (cols - 1)) / cols;
-    const cardH = cardW + 44;
+    const cardH = cardW + 46;
 
     const loaded = await Promise.all(
       selfiesToShow.map(async (s) => {
@@ -233,17 +296,30 @@ export async function exportSessionPosterPng(
       const x = padX + col * (cardW + gap);
       const y = gridTop + 34 + row * (cardH + gap);
 
-      // Polaroid card background
-      drawRoundedRect(ctx, x, y, cardW, cardH, 18);
+      ctx.save();
+      const tilt = (idx % 2 === 0 ? -1 : 1) * 0.022;
+      ctx.translate(x + cardW / 2, y + cardH / 2);
+      ctx.rotate(tilt);
+
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = 16;
+      drawRoundedRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 16);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
+      ctx.shadowBlur = 0;
 
       if (item.img) {
         ctx.save();
-        drawRoundedRect(ctx, x + 8, y + 8, cardW - 16, cardW - 16, 12);
+        drawRoundedRect(
+          ctx,
+          -cardW / 2 + 8,
+          -cardH / 2 + 8,
+          cardW - 16,
+          cardW - 16,
+          10,
+        );
         ctx.clip();
 
-        // Center-crop square
         const side = Math.min(item.img.width, item.img.height);
         const sx = (item.img.width - side) / 2;
         const sy = (item.img.height - side) / 2;
@@ -253,8 +329,8 @@ export async function exportSessionPosterPng(
           sy,
           side,
           side,
-          x + 8,
-          y + 8,
+          -cardW / 2 + 8,
+          -cardH / 2 + 8,
           cardW - 16,
           cardW - 16,
         );
@@ -264,15 +340,20 @@ export async function exportSessionPosterPng(
       ctx.fillStyle = "#0f172a";
       ctx.font = "800 22px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(item.label, x + cardW / 2, y + cardH - 13);
+      ctx.fillText(item.label, 0, cardH / 2 - 14);
+      ctx.restore();
     });
   }
 
   // Footer signature
-  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
   ctx.font = "600 22px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Hecho con cariño para Fernando & Karla ❤️", width / 2, height - 48);
+  ctx.fillText(
+    "Hecho con cariño para Fernando & Karla ❤️",
+    width / 2,
+    height - 46,
+  );
 
   const dataUrl = canvas.toDataURL("image/png");
   const anchor = document.createElement("a");
