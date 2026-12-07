@@ -171,16 +171,10 @@ export function HeartMap({
 
   const visibleCheckpoints = useMemo(() => {
     if (!hideFutureRoute) return checkpoints;
+    // Total mystery for Fernando & Karla: ONLY show already-completed checkpoints (never upcoming dots)
     const completedSet = new Set(raceState.progress.completedCheckpointIds);
-    return checkpoints.filter(
-      (cp) => completedSet.has(cp.id) || cp.id === nextCheckpoint?.id,
-    );
-  }, [
-    hideFutureRoute,
-    checkpoints,
-    raceState.progress.completedCheckpointIds,
-    nextCheckpoint,
-  ]);
+    return checkpoints.filter((cp) => completedSet.has(cp.id));
+  }, [hideFutureRoute, checkpoints, raceState.progress.completedCheckpointIds]);
 
   const initialCenter = useMemo(() => {
     if (hideFutureRoute && activeLocation) {
@@ -293,7 +287,7 @@ export function HeartMap({
             : "En vivo · Solo lectura"}
         </div>
 
-        {nextCheckpoint && raceState.status !== "finished" && (
+        {!hideFutureRoute && nextCheckpoint && raceState.status !== "finished" && (
           <div className="rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold text-white shadow-md">
             Sig. CP: {formatDistanceMeters(distanceToNextMeters)}
           </div>
@@ -347,7 +341,7 @@ export function HeartMap({
                 pendingPath={visiblePendingPath}
                 checkpoints={visibleCheckpoints}
                 completedCheckpointIds={raceState.progress.completedCheckpointIds}
-                nextCheckpointId={nextCheckpoint?.id ?? null}
+                nextCheckpointId={hideFutureRoute ? null : (nextCheckpoint?.id ?? null)}
                 highlightedCheckpointId={highlightedCheckpointId}
                 currentLocation={activeLocation}
                 raceStatus={raceState.status}

@@ -177,7 +177,9 @@ export function RacePanel({
             </span>
           )}
           <span className="rounded-full bg-rose-100 px-2.5 py-1 font-mono text-xs font-bold text-rose-800 tabular-nums">
-            CP {completedCount}/{totalCheckpoints}
+            {isCouple
+              ? `Paradas: ${completedCount}`
+              : `CP ${completedCount}/${totalCheckpoints}`}
           </span>
         </div>
       </div>
@@ -200,68 +202,88 @@ export function RacePanel({
           <p className="mt-0.5 font-mono text-lg font-extrabold text-rose-700 tabular-nums">
             {clampedKm.toFixed(1).replace(".", ",")}
             <span className="text-xs font-bold text-neutral-500">
-              {" "}
-              / {totalDistanceKm.toFixed(1).replace(".", ",")} km
+              {isCouple
+                ? " km"
+                : ` / ${totalDistanceKm.toFixed(1).replace(".", ",")} km`}
             </span>
           </p>
         </div>
 
         <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-center">
           <p className="text-[11px] font-bold uppercase tracking-wide text-neutral-500">
-            Siguiente
+            {isCouple ? "Destino" : "Siguiente"}
           </p>
           <p className="mt-0.5 font-mono text-lg font-extrabold text-neutral-950 tabular-nums">
-            {formatDistanceMeters(progress.distanceToNextMeters)}
+            {isCouple
+              ? "???"
+              : formatDistanceMeters(progress.distanceToNextMeters)}
           </p>
         </div>
       </div>
 
-      {/* Progress bar */}
-      <div
-        role="progressbar"
-        aria-label="Progreso del corazón"
-        aria-valuenow={progressPercent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-200"
-      >
+      {/* Progress bar (hidden for couple so total route length stays a surprise) */}
+      {!isCouple && (
         <div
-          className="h-full rounded-full bg-rose-600 transition-all duration-500"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-
-      {/* Next checkpoint clue / live status */}
-      {nextCheckpoint ? (
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
-                Siguiente punto · Km{" "}
-                {nextCheckpoint.kilometer.toFixed(1).replace(".", ",")}
-              </p>
-              <p className="text-sm font-extrabold text-neutral-950">
-                {nextCheckpoint.title}
-              </p>
-            </div>
-          </div>
-
-          <p className="text-sm font-medium leading-snug text-neutral-800">
-            {canReadClue
-              ? nextCheckpoint.clue
-              : "La bola de nieve avanza hacia este punto. Sigue su posición en directo en el mapa."}
-          </p>
-
-          {isEmitter && onManualUnlock && (
-            <button
-              type="button"
-              onClick={() => onManualUnlock(nextCheckpoint)}
-              className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-neutral-900 bg-white px-4 text-sm font-extrabold text-neutral-950 transition active:scale-[0.99] hover:bg-neutral-100"
-            >
-              Ya estoy aquí (desbloquear manual)
-            </button>
-          )}
+          role="progressbar"
+          aria-label="Progreso del corazón"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-200"
+        >
+          <div
+            className="h-full rounded-full bg-rose-600 transition-all duration-500"
+            style={{ width: `${progressPercent}%` }}
+          />
         </div>
+      )}
+
+      {/* Next checkpoint clue / mystery card for Couple / live status for Friends */}
+      {nextCheckpoint ? (
+        isCouple ? (
+          <div className="flex flex-col gap-1.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+              Recorrido sorpresa en curso
+            </p>
+            <p className="text-sm font-extrabold text-neutral-950">
+              Seguid a Jaime — la siguiente sorpresa es secreta
+            </p>
+            <p className="text-xs font-medium leading-snug text-neutral-700">
+              Cada parada se revelará al llegar y el dibujo del mapa irá
+              apareciendo poco a poco.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                  Siguiente punto · Km{" "}
+                  {nextCheckpoint.kilometer.toFixed(1).replace(".", ",")}
+                </p>
+                <p className="text-sm font-extrabold text-neutral-950">
+                  {nextCheckpoint.title}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-sm font-medium leading-snug text-neutral-800">
+              {canReadClue
+                ? nextCheckpoint.clue
+                : "La bola de nieve avanza hacia este punto. Sigue su posición en directo en el mapa."}
+            </p>
+
+            {isGuide && onManualUnlock && (
+              <button
+                type="button"
+                onClick={() => onManualUnlock(nextCheckpoint)}
+                className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-neutral-900 bg-white px-4 text-sm font-extrabold text-neutral-950 transition active:scale-[0.99] hover:bg-neutral-100"
+              >
+                Ya estoy aquí (desbloquear manual)
+              </button>
+            )}
+          </div>
+        )
       ) : (
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-center">
           <p className="text-sm font-extrabold text-emerald-900">
@@ -340,10 +362,11 @@ export function RacePanel({
         </a>
       )}
 
-      {/* Snowball peloton bar */}
+      {/* Snowball peloton bar (locked friends hidden as "?" for Fernando & Karla) */}
       <PelotonBar
         checkpoints={checkpoints}
         completedCheckpointIds={progress.completedCheckpointIds}
+        hideLockedNames={isCouple}
       />
     </section>
   );
