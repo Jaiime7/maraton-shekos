@@ -245,13 +245,24 @@ export async function exportSessionReplayVideo(
           ? "Jaime"
           : cp.friendName;
 
-      if (reached && idx < totalCp - 1 && rawName) {
+      if (reached && (idx === 0 || idx < totalCp - 1) && rawName) {
+        const lastCp = session.checkpoints[totalCp - 1];
+        const lastRawName =
+          lastCp?.friendName === "Guía" || lastCp?.friendName === "Guia"
+            ? "Jaime"
+            : lastCp?.friendName;
+        const finishReached = totalCp > 1 && progress >= 1;
+        const label =
+          idx === 0 && finishReached && lastRawName
+            ? `${rawName} · ${lastRawName}`
+            : rawName;
+
         ctx.save();
         ctx.font = "800 13px system-ui, sans-serif";
         ctx.fillStyle = "#18181b";
         ctx.textAlign =
           Math.abs(nx) < 0.25 ? "center" : nx > 0 ? "left" : "right";
-        ctx.fillText(rawName, point.x + nx * 24, point.y + ny * 24 + 4);
+        ctx.fillText(label, point.x + nx * 24, point.y + ny * 24 + 4);
         ctx.restore();
       }
 
