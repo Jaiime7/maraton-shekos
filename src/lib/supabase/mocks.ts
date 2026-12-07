@@ -40,14 +40,14 @@ export const MOCK_CHECKPOINTS: Checkpoint[] = [
     id: "cp-1",
     kilometer: 0.0,
     title: "Punto 1 — Salida (Paseo de Fernán Núñez Sur)",
-    clue: "Punto de salida en el sur del Retiro, junto al Observatorio. Aquí arranca la carrera con Jaime7.",
+    clue: "Punto de salida en el sur del Retiro, junto al Observatorio. Aquí arranca la carrera con Jaime.",
     coordinates: { lat: 40.4100, lng: -3.6826 },
     radiusMeters: 30,
     type: "friend",
-    friendName: "Jaime7",
+    friendName: "Jaime",
     rewardOrGameTitle: "Salida oficial de la maratón",
     rewardOrGameDescription:
-      "Entrega de dorsales a Fernando y Karla. ¡Arrancamos el recorrido por el Retiro con Jaime7!",
+      "Entrega de dorsales a Fernando y Karla. ¡Arrancamos el recorrido por el Retiro con Jaime!",
   },
   {
     id: "cp-2",

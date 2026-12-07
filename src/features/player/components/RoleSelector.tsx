@@ -14,7 +14,7 @@ import { usePlayerSession } from "../hooks/usePlayerSession";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   couple: "Novios · Fernando & Karla (Emite GPS)",
-  guide: "Jaime7 · Guía Km 0 (Emite GPS)",
+  guide: "Jaime · Guía Km 0 (Emite GPS)",
   friend: "Pelotón (En vivo)",
   staff: "Staff",
 };
