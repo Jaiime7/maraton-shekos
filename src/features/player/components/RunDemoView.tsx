@@ -142,8 +142,7 @@ export function RunDemoView() {
       <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-neutral-50 p-6 text-center text-neutral-950">
         <h1 className="text-2xl font-extrabold">Elige tu rol primero</h1>
         <p className="max-w-xs text-sm font-medium text-neutral-600">
-          Necesitas seleccionar si eres el Guía del Km 0 o parte del Pelotón para
-          entrar a la carrera.
+          Necesitas seleccionar tu perfil en el inicio para entrar a la carrera.
         </p>
         <Link
           href="/"

@@ -39,7 +39,10 @@ export function mapRowToCheckpoint(row: CheckpointRow): Checkpoint {
     coordinates: { lat: row.lat, lng: row.lng },
     radiusMeters: row.radius_meters ?? 30,
     type: row.type,
-    friendName: row.friend_name ?? undefined,
+    friendName:
+      row.friend_name === "Guía" || row.friend_name === "Guia"
+        ? "Jaime"
+        : (row.friend_name ?? undefined),
     friendAvatarUrl: row.friend_avatar_url ?? undefined,
     rewardOrGameTitle: row.reward_or_game_title,
     rewardOrGameDescription: row.reward_or_game_description,

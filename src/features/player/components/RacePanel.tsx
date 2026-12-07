@@ -162,7 +162,7 @@ export function RacePanel({
             </p>
             <p className="text-xs font-semibold text-neutral-600">
               {isGuide
-                ? "Guía Km 0 · GPS activo"
+                ? "Jaime · GPS activo"
                 : isCouple
                   ? "Novios · GPS activo"
                   : "Pelotón · En vivo"}
