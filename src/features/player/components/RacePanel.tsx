@@ -68,6 +68,7 @@ export function RacePanel({
   wakeLockActive = false,
 }: RacePanelProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [confirmFarUnlock, setConfirmFarUnlock] = useState(false);
 
   const isTimerRunning = Boolean(progress.startedAt && !progress.finishedAt);
 
@@ -115,6 +116,13 @@ export function RacePanel({
   const myPointMapsUrl = myCheckpoint
     ? buildGoogleMapsPointUrl(myCheckpoint.coordinates)
     : null;
+
+  const isNearNextCheckpoint = Boolean(
+    nextCheckpoint &&
+      ((progress.distanceToNextMeters !== null &&
+        progress.distanceToNextMeters <= 60) ||
+        nextCheckpoint.kilometer === 0),
+  );
 
   const isApproachingMyPoint = Boolean(
     isFriend &&
@@ -241,17 +249,75 @@ export function RacePanel({
       {/* Next checkpoint clue / mystery card for Couple / live status for Friends */}
       {nextCheckpoint ? (
         isCouple ? (
-          <div className="flex flex-col gap-1.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
-              Recorrido sorpresa en curso
-            </p>
-            <p className="text-sm font-extrabold text-neutral-950">
-              Seguid a Jaime — la siguiente sorpresa es secreta
-            </p>
-            <p className="text-xs font-medium leading-snug text-neutral-700">
-              Cada parada se revelará al llegar y el dibujo del mapa irá
-              apareciendo poco a poco.
-            </p>
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                {isNearNextCheckpoint
+                  ? "¡Estáis muy cerca!"
+                  : "Recorrido sorpresa en curso"}
+              </p>
+              <p className="text-sm font-extrabold text-neutral-950">
+                {isNearNextCheckpoint
+                  ? "¡Habéis llegado a una parada sorpresa!"
+                  : "Seguid a Jaime — la siguiente sorpresa es secreta"}
+              </p>
+              <p className="mt-0.5 text-xs font-medium leading-snug text-neutral-700">
+                {isNearNextCheckpoint
+                  ? "Pulsa el botón para descubrir quién os espera y hacer el selfie."
+                  : "Cada parada se revelará al llegar y el dibujo del mapa irá apareciendo poco a poco."}
+              </p>
+            </div>
+
+            {onManualUnlock &&
+              (isNearNextCheckpoint ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmFarUnlock(false);
+                    onManualUnlock(nextCheckpoint);
+                  }}
+                  className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99] hover:bg-rose-700"
+                >
+                  ✨ Siguiente punto (¡Ya llegamos!)
+                </button>
+              ) : !confirmFarUnlock ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmFarUnlock(true)}
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 text-xs font-bold text-neutral-700 transition hover:bg-neutral-100"
+                >
+                  Siguiente punto
+                </button>
+              ) : (
+                <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                  <p className="text-xs font-extrabold text-amber-950">
+                    ¿Estás cerca del punto?
+                  </p>
+                  <p className="text-[11px] font-medium text-amber-900">
+                    Aún parece que estáis lejos por GPS. Ábrelo solo si ya
+                    estáis en la parada con Jaime.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmFarUnlock(false)}
+                      className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-white px-3 text-xs font-bold text-neutral-800 ring-1 ring-neutral-300 hover:bg-neutral-100"
+                    >
+                      Todavía no
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmFarUnlock(false);
+                        onManualUnlock(nextCheckpoint);
+                      }}
+                      className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-rose-600 px-3 text-xs font-extrabold text-white hover:bg-rose-700"
+                    >
+                      Sí, ya estamos aquí
+                    </button>
+                  </div>
+                </div>
+              ))}
           </div>
         ) : (
           <div className="flex flex-col gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
