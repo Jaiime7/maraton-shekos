@@ -7,6 +7,7 @@ import {
   CheckpointModal,
   fetchCheckpointSelfies,
   FinisherCard,
+  GROUP_FINAL_PHOTO_ID,
 } from "@/features/checkpoints";
 import { buildSmoothHeartRoute, HeartMap } from "@/features/map";
 import { MOCK_ROUTE } from "@/lib/supabase";
@@ -244,6 +245,10 @@ export function RunDemoView() {
                 (item) => item.checkpointId === activeCheckpoint.id,
               ) ?? null)
             : null
+        }
+        existingGroupPhoto={
+          selfies.find((item) => item.checkpointId === GROUP_FINAL_PHOTO_ID) ??
+          null
         }
         onSelfieSaved={handleSelfieSaved}
         onContinue={handleContinueCheckpoint}

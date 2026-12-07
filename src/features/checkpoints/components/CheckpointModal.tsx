@@ -13,9 +13,12 @@ export interface CheckpointModalProps {
   checkpoint: Checkpoint | null;
   requireSelfie?: boolean;
   existingSelfie?: CheckpointSelfie | null;
+  existingGroupPhoto?: CheckpointSelfie | null;
   onSelfieSaved?: (selfie: CheckpointSelfie) => void;
   onContinue: () => void;
 }
+
+export const GROUP_FINAL_PHOTO_ID = "cp-group-final";
 
 function renderMedia(mediaUrl: string, title: string) {
   const lower = mediaUrl.toLowerCase();
@@ -49,13 +52,18 @@ export function CheckpointModal({
   checkpoint,
   requireSelfie = false,
   existingSelfie = null,
+  existingGroupPhoto = null,
   onSelfieSaved,
   onContinue,
 }: CheckpointModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const groupFileInputRef = useRef<HTMLInputElement | null>(null);
   const [capturedSelfie, setCapturedSelfie] =
     useState<CheckpointSelfie | null>(existingSelfie);
+  const [capturedGroupPhoto, setCapturedGroupPhoto] =
+    useState<CheckpointSelfie | null>(existingGroupPhoto);
   const [isUploading, setIsUploading] = useState(false);
+  const [isUploadingGroup, setIsUploadingGroup] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,6 +78,8 @@ export function CheckpointModal({
       : existingSelfie && existingSelfie.checkpointId === checkpoint?.id
         ? existingSelfie
         : null;
+
+  const activeGroupPhoto = capturedGroupPhoto ?? existingGroupPhoto;
 
   const handleFileSelected = async (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -105,11 +115,50 @@ export function CheckpointModal({
     }
   };
 
+  const handleGroupFileSelected = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setIsUploadingGroup(true);
+    setUploadError(null);
+
+    try {
+      const compressedDataUrl = await compressSelfieFile(file, 1440, 0.8);
+      const result = await uploadCheckpointSelfie(
+        GROUP_FINAL_PHOTO_ID,
+        "Foto de grupo",
+        compressedDataUrl,
+      );
+
+      if (!result.ok || !result.selfie) {
+        setUploadError(
+          result.error ??
+            "No se pudo guardar la foto de grupo. Inténtalo de nuevo.",
+        );
+        return;
+      }
+
+      setCapturedGroupPhoto(result.selfie);
+      onSelfieSaved?.(result.selfie);
+    } catch {
+      setUploadError("No se pudo procesar la foto de grupo.");
+    } finally {
+      setIsUploadingGroup(false);
+    }
+  };
+
   const isFriend =
     checkpoint?.type === "friend" || checkpoint?.type === "finish";
   const isFinish = checkpoint?.type === "finish";
   const needsSelfie = Boolean(requireSelfie && checkpoint && isFriend);
-  const canContinue = !needsSelfie || Boolean(activeSelfie);
+  const needsGroupPhoto = Boolean(needsSelfie && isFinish);
+  const canContinue =
+    !needsSelfie ||
+    (Boolean(activeSelfie) && (!needsGroupPhoto || Boolean(activeGroupPhoto)));
+  const isBusy = isUploading || isUploadingGroup;
 
   return (
     <AnimatePresence>
@@ -208,8 +257,8 @@ export function CheckpointModal({
               <div className="flex flex-col gap-3 rounded-2xl border-2 border-neutral-900 bg-neutral-50 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-neutral-900">
-                    Selfie obligatorio con{" "}
-                    {checkpoint.friendName ?? "el equipo"}
+                    {needsGroupPhoto ? "Paso 1 de 2 · " : ""}Selfie obligatorio
+                    con {checkpoint.friendName ?? "el equipo"}
                   </p>
                   {activeSelfie && (
                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
@@ -237,7 +286,7 @@ export function CheckpointModal({
                     />
                     <button
                       type="button"
-                      disabled={isUploading}
+                      disabled={isBusy}
                       onClick={() => fileInputRef.current?.click()}
                       className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
                     >
@@ -247,7 +296,7 @@ export function CheckpointModal({
                 ) : (
                   <button
                     type="button"
-                    disabled={isUploading}
+                    disabled={isBusy}
                     onClick={() => fileInputRef.current?.click()}
                     className="flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-neutral-800 disabled:opacity-50"
                   >
@@ -255,6 +304,62 @@ export function CheckpointModal({
                       ? "Guardando selfie en el álbum..."
                       : `📸 Hacer selfie con ${checkpoint.friendName ?? "el pelotón"}`}
                   </button>
+                )}
+
+                {/* Step 2 on finish: full group photo right after the selfie with Anthony */}
+                {needsGroupPhoto && activeSelfie && (
+                  <div className="mt-2 flex flex-col gap-2.5 border-t border-neutral-200 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-rose-700">
+                        Paso 2 de 2 · Foto final de grupo (¡Todos juntos!)
+                      </p>
+                      {activeGroupPhoto && (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                          Guardada ✓
+                        </span>
+                      )}
+                    </div>
+
+                    <input
+                      ref={groupFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleGroupFileSelected}
+                      className="hidden"
+                    />
+
+                    {activeGroupPhoto ? (
+                      <div className="flex flex-col gap-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={activeGroupPhoto.photoData}
+                          alt="Foto final de grupo"
+                          className="max-h-56 w-full rounded-xl border border-rose-300 object-cover"
+                        />
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => groupFileInputRef.current?.click()}
+                          className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
+                        >
+                          {isUploadingGroup
+                            ? "Subiendo foto de grupo..."
+                            : "Repetir foto de grupo"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => groupFileInputRef.current?.click()}
+                        className="flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
+                      >
+                        {isUploadingGroup
+                          ? "Guardando foto de grupo..."
+                          : "📸 Hacer foto final de grupo (todos juntos)"}
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {uploadError && (
@@ -270,18 +375,22 @@ export function CheckpointModal({
 
             <button
               type="button"
-              disabled={!canContinue || isUploading}
+              disabled={!canContinue || isBusy}
               onClick={onContinue}
               className="mt-1 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-rose-600 px-5 text-base font-extrabold text-white shadow-sm transition active:scale-[0.99] hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500"
             >
               {isFinish
-                ? "Ver Gran Final y álbum"
+                ? !activeSelfie
+                  ? `Haz primero el selfie con ${checkpoint.friendName ?? "meta"}`
+                  : needsGroupPhoto && !activeGroupPhoto
+                    ? "Haz ahora la foto final de grupo"
+                    : "Ver Gran Final y álbum"
                 : needsSelfie && !activeSelfie
                   ? "Haz el selfie para avanzar"
                   : "Continuar carrera"}
             </button>
 
-            {needsSelfie && !activeSelfie && (
+            {needsSelfie && !canContinue && (
               <button
                 type="button"
                 onClick={onContinue}
